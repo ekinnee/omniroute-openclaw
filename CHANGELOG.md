@@ -18,6 +18,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The different-origin key errors name the configuration path for current
   OpenClaw (`memory.search.remote.apiKey`, `tts.providers.omniroute.apiKey`)
   and for older releases, including `2026.7.1`.
+- The missing-model errors for embeddings and speech, and the unresolved
+  SecretRef messages for their keys, name the current configuration paths
+  (`memory.search.model`, `tts.providers.omniroute.model`) as well as the
+  older ones.
 
 ### Changed
 

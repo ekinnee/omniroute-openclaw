@@ -6,7 +6,9 @@ import { assertOmniRouteOk, OMNIROUTE_JSON_READ_OPTIONS, postOmniRouteJson, read
 function requireEmbeddingModel(model) {
     const normalized = model.trim();
     if (!normalized) {
-        throw new Error("OmniRoute embeddings require an explicit embedding model. Set agents.*.memorySearch.model to a model advertised by OmniRoute's /v1/models endpoint.");
+        throw new Error("OmniRoute embeddings require an explicit embedding model: set memory.search.model " +
+            "(agents.defaults.memorySearch.model on older OpenClaw releases, including 2026.7.1) " +
+            "to a model advertised by OmniRoute's /v1/models endpoint.");
     }
     return normalized;
 }
@@ -22,7 +24,7 @@ function readBaseUrl(options) {
 function readRemoteApiKey(options) {
     return normalizeResolvedSecretInputString({
         value: options.remote?.apiKey,
-        path: "agents.*.memorySearch.remote.apiKey",
+        path: "memory.search.remote.apiKey (agents.defaults.memorySearch.remote.apiKey on older OpenClaw releases)",
     });
 }
 function buildCacheKeyData(options) {

@@ -418,7 +418,9 @@ describe("OmniRoute embedding provider", () => {
         config: {} as never,
         model: " ",
       }),
-    ).rejects.toThrow(/explicit embedding model/);
+    ).rejects.toThrow(
+      /explicit embedding model: set memory\.search\.model \(agents\.defaults\.memorySearch\.model on older/,
+    );
   });
 
   it("builds fallback embedding index identity from model, base URL, and dimensions", async () => {
