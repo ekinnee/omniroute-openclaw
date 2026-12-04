@@ -56,17 +56,23 @@ The repository has no `pnpm lint` script. CI installs with a frozen lockfile, bu
 When running the suite from an OpenClaw/agent environment, inherited runtime
 selectors (`OMNIROUTE_API_KEY`, `OMNIROUTE_BASE_URL`, `OPENCLAW_CONFIG_PATH`,
 `OPENCLAW_STATE_DIR`) can leak into tests and produce unrelated auth, base-URL, or
-`beforeAll` hook-timeout failures. Validate deterministically by clearing them and
-serializing workers:
+`beforeAll` hook-timeout failures. OpenClaw's SDK also reads installed plugins from
+the default state directory (`~/.openclaw`), so an installed `omniroute` release can
+supply its own manifest to credential resolution in place of this checkout's. Validate
+deterministically by clearing the selectors, pointing `HOME` and
+`OPENCLAW_STATE_DIR` at empty temporary directories, and serializing workers:
 
 ```bash
-env -u OMNIROUTE_API_KEY -u OMNIROUTE_BASE_URL -u OPENCLAW_CONFIG_PATH -u OPENCLAW_STATE_DIR \
+env -u OMNIROUTE_API_KEY -u OMNIROUTE_BASE_URL -u OPENCLAW_CONFIG_PATH \
+  HOME="$(mktemp -d)" OPENCLAW_STATE_DIR="$(mktemp -d)" \
   corepack pnpm exec vitest run --maxWorkers=1
 ```
 
 `corepack pnpm test --maxWorkers=1` is not a substitute: pnpm forwards the unknown
-flag to the script and fails. These environment-induced failures are not product
-regressions; report results from the sanitized run.
+flag to the script and fails. Report results from the isolated run. A failure that
+appears only outside isolation is not a regression in this change, but it can expose
+a defect in the installed release: before dismissing it, reproduce it with this
+checkout's manifest installed under the temporary state directory.
 
 For documentation-only changes, still run `git diff --check`. For this pair of instruction files, also verify the link rather than copying content:
 
