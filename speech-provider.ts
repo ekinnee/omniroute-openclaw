@@ -1,4 +1,5 @@
 // OmniRoute speech provider using the public OpenClaw speech contract.
+import type { SpeechProviderPlugin } from "openclaw/plugin-sdk/core";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
 import { normalizeResolvedSecretInputString } from "openclaw/plugin-sdk/secret-input-runtime";
 import { isOmniRouteConfigured, isOmniRouteConfiguredAsync, resolveOmniRouteApiKey } from "./auth.js";
@@ -17,7 +18,7 @@ import {
   OMNIROUTE_PROVIDER_ID,
 } from "./models.js";
 
-type SpeechProvider = Parameters<OpenClawPluginApi["registerSpeechProvider"]>[0];
+type SpeechProvider = SpeechProviderPlugin;
 type AsyncSpeechProvider = SpeechProvider & {
   isConfiguredAsync: (ctx: Parameters<SpeechProvider["isConfigured"]>[0]) => Promise<boolean>;
 };
@@ -105,7 +106,7 @@ function normalizeSpeechProviderConfig(rawConfig: Record<string, unknown>): Reco
   const raw = readSpeechProviderConfig(rawConfig);
   const apiKey = normalizeResolvedSecretInputString({
     value: raw.apiKey,
-    path: "tts.providers.omniroute.apiKey (messages.tts.providers.omniroute.apiKey on older OpenClaw releases)",
+    path: "tts.providers.omniroute.apiKey",
   });
   const baseUrl = readString(raw.baseUrl);
   const model = readString(raw.model, raw.modelId);
@@ -131,7 +132,6 @@ function requireSpeechModel(req: SpeechRequest): string {
   if (!model) {
     throw new Error(
       "OmniRoute speech requires an explicit model: set tts.providers.omniroute.model " +
-        "(messages.tts.providers.omniroute.model on older OpenClaw releases, including 2026.7.1) " +
         "to a model advertised by OmniRoute's /v1/models endpoint.",
     );
   }
@@ -259,9 +259,7 @@ export function buildOmniRouteSpeechProvider(): AsyncSpeechProvider {
       const configuredApiKey = readString(configuredSpeech.apiKey);
       if (!configuredApiKey && !sharesProviderOrigin) {
         throw new Error(
-          "OmniRoute speech requires its own apiKey for a different origin: set " +
-            "tts.providers.omniroute.apiKey (messages.tts.providers.omniroute.apiKey on older " +
-            "OpenClaw releases, including 2026.7.1)",
+          "OmniRoute speech requires its own apiKey for a different origin: set tts.providers.omniroute.apiKey",
         );
       }
       const apiKey = configuredApiKey ?? await resolveOmniRouteApiKey({ cfg: req.cfg });

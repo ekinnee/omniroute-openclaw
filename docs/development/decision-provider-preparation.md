@@ -48,12 +48,11 @@ They do not establish gateway transport behavior or Jev judgment quality.
 2. Settle how OmniRoute advertises System One versus native OpenAI Decisions.
    The inspected PR aliases `/decisions` to `/systemone`; these wire formats are
    not interchangeable. This codec is only for `/systemone`.
-3. Decide whether decision support is optional on newer hosts or raises the
-   plugin floor. The [2026.7.1 guarded transport](https://github.com/openclaw/openclaw/blob/v2026.7.1/src/infra/net/fetch-guard.ts)
-   lacks the `beforeRequest` hook used for physical-dispatch admission in
-   [2026.10.6](https://github.com/openclaw/openclaw/blob/v2026.10.6/src/infra/net/fetch-guard.ts).
-   Checking before an awaited DNS/queue operation is insufficient. Do not silently
-   ignore this admission check on old hosts.
+3. Use the guarded transport's `beforeRequest` hook for physical-dispatch
+   admission. It arrived by
+   [2026.10.6](https://github.com/openclaw/openclaw/blob/v2026.10.6/src/infra/net/fetch-guard.ts),
+   so the plugin's `2026.10.10` floor has it. Checking before an awaited
+   DNS/queue operation is insufficient.
 
 After these decisions, implement a transport-only client using the existing
 `http.ts` owner and prepared request settings. The selected host adapter owns auth,

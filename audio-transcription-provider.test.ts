@@ -98,8 +98,8 @@ describe("OmniRoute media-understanding provider", () => {
     ).rejects.toThrow("requires an explicitly selected model");
   });
 
-  it("rejects a successful response without transcript text", async () => {
-    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ text: "   " }), { status: 200 }));
+  it("rejects a successful response without a transcript field", async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ result: "ok" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchFn);
 
     await expect(

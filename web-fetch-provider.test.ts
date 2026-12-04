@@ -6,7 +6,7 @@ const authMock = vi.hoisted(() => ({
 
 vi.mock("./auth.js", () => authMock);
 
-import { createOmniRouteWebFetchProvider } from "./web-fetch-provider.js";
+import { createOmniRouteWebFetchProvider, markdownToText } from "./web-fetch-provider.js";
 
 const baseConfig = {
   models: {
@@ -163,5 +163,21 @@ describe("OmniRoute web fetch provider", () => {
     expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("Authorization")).toBe(
       "Bearer fetch-key",
     );
+  });
+});
+
+describe("markdownToText", () => {
+  // Expected values are the output of OpenClaw 2026.7.1's markdownToText, which
+  // this plugin-local port replaces.
+  it.each([
+    ["# Title\n\nSee [the docs](https://example.com/docs) and ![logo](https://example.com/logo.png) here.", "Title\n\nSee the docs and here."],
+    ["Intro\n\n```ts\nconst x = 1;\n```\n\nUse `npm test` to run.", "Intro\n\nconst x = 1;\n\nUse npm test to run."],
+    ["- first item\n* second item\n  + nested item\n1. one\n22. twenty-two", "first item\nsecond item\nnested item\none\ntwenty-two"],
+    ["Line with trailing spaces   \n\n\n\nToo    many   spaces\r\nend", "Line with trailing spaces\n\nToo many spaces\nend"],
+    ["Unclosed fence ```js\ncode without close", "Unclosed fence ```js\ncode without close"],
+    ["```inline fence```", "inline fence"],
+    ["### Deep **bold** heading\n####### not a heading", "Deep **bold** heading\n####### not a heading"],
+  ])("matches OpenClaw 2026.7.1 for %j", (markdown, text) => {
+    expect(markdownToText(markdown)).toBe(text);
   });
 });

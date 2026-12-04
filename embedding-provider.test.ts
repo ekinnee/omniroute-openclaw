@@ -249,7 +249,7 @@ describe("OmniRoute embedding provider", () => {
     });
 
     await expect(result.provider?.embedBatch(["hello"])).rejects.toThrow(
-      /OmniRoute embeddings require their own apiKey for a different origin: set memory\.search\.remote\.apiKey \(agents\.defaults\.memorySearch\.remote\.apiKey/,
+      /^OmniRoute embeddings require their own apiKey for a different origin: set memory\.search\.remote\.apiKey$/,
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -419,7 +419,7 @@ describe("OmniRoute embedding provider", () => {
         model: " ",
       }),
     ).rejects.toThrow(
-      /explicit embedding model: set memory\.search\.model \(agents\.defaults\.memorySearch\.model on older/,
+      /explicit embedding model: set memory\.search\.model to a model advertised/,
     );
   });
 

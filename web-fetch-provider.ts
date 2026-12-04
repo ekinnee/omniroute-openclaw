@@ -1,6 +1,5 @@
 // OmniRoute web fetch provider using the public OpenClaw web-fetch contract.
 import type { OpenClawConfig, OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
-import { markdownToText } from "openclaw/plugin-sdk/provider-web-fetch";
 import { normalizeResolvedSecretInputString } from "openclaw/plugin-sdk/secret-input-runtime";
 import { isBlockedHostnameOrIp, SsrFBlockedError } from "openclaw/plugin-sdk/ssrf-runtime";
 import {
@@ -17,6 +16,51 @@ import {
   OMNIROUTE_LABEL,
   OMNIROUTE_PROVIDER_ID,
 } from "./models.js";
+
+// Ported from OpenClaw 2026.7.1 `markdownToText` (MIT License, Copyright (c) 2026
+// OpenClaw Foundation). OpenClaw no longer exports it from a public SDK subpath.
+function normalizeWhitespace(value: string): string {
+  return value
+    .replace(/\r/g, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+/** Removes Markdown decoration for OpenClaw's plain-text extract mode. */
+export function markdownToText(markdown: string): string {
+  let text = markdown;
+  text = text.replace(/!\[[^\]]*]\([^)]+\)/g, "");
+  text = text.replace(/\[([^\]]+)]\([^)]+\)/g, "$1");
+  let unfenced = "";
+  let pos = 0;
+  while (pos < text.length) {
+    const open = text.indexOf("```", pos);
+    if (open === -1) {
+      unfenced += text.slice(pos);
+      break;
+    }
+    unfenced += text.slice(pos, open);
+    const afterOpen = open + 3;
+    const close = text.indexOf("```", afterOpen);
+    if (close === -1) {
+      unfenced += text.slice(open);
+      break;
+    }
+    const firstLineEnd = text.indexOf("\n", afterOpen);
+    const contentStart =
+      firstLineEnd === -1 || firstLineEnd > close ? afterOpen : firstLineEnd + 1;
+    unfenced += text.slice(contentStart, close);
+    pos = close + 3;
+  }
+  text = unfenced;
+  text = text.replace(/`([^`]+)`/g, "$1");
+  text = text.replace(/^#{1,6}\s+/gm, "");
+  text = text.replace(/^\s*[-*+]\s+/gm, "");
+  text = text.replace(/^\s*\d+\.\s+/gm, "");
+  return normalizeWhitespace(text);
+}
 
 type WebFetchProviderPlugin = Parameters<OpenClawPluginApi["registerWebFetchProvider"]>[0];
 

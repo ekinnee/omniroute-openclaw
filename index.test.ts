@@ -5,19 +5,16 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const MIN_OPENCLAW_VERSION = "2026.7.1";
+const MIN_OPENCLAW_VERSION = "2026.10.10";
 const OPENCLAW_PEER_RANGE = `>=${MIN_OPENCLAW_VERSION}-0`;
 const REQUIRED_OPENCLAW_SDK_EXPORTS = [
   "./plugin-sdk/agent-runtime",
+  "./plugin-sdk/core",
   "./plugin-sdk/runtime-config-snapshot",
   "./plugin-sdk/plugin-entry",
   "./plugin-sdk/provider-auth",
   "./plugin-sdk/secret-input-runtime",
   "./plugin-sdk/ssrf-runtime",
-  "./plugin-sdk/provider-transport-runtime",
-  "./plugin-sdk/provider-usage",
-  "./plugin-sdk/music-generation",
-  "./plugin-sdk/provider-web-fetch",
   "./plugin-sdk/media-understanding",
 ] as const;
 
@@ -102,25 +99,22 @@ describe("omniroute plugin entry and integration", () => {
       "auth.ts",
       "http.ts",
     ];
-    const unsupportedSubpaths = [
-      "config-runtime",
-      "embedding-providers",
-      "image-generation",
-      "provider-auth-runtime",
-      "provider-catalog-shared",
-      "provider-entry",
-      "provider-http",
-      "provider-model-shared",
-      "provider-onboard",
-      "provider-tools",
-      "provider-web-search",
-      "video-generation",
-    ];
     const source = runtimeFiles
       .map((file) => readFileSync(resolve(__dirname, file), "utf8"))
       .join("\n");
-    for (const privateSubpath of unsupportedSubpaths) {
-      expect(source).not.toContain(`openclaw/plugin-sdk/${privateSubpath}`);
+    const openClawPkg = JSON.parse(
+      readFileSync(resolve(__dirname, "node_modules/openclaw/package.json"), "utf8"),
+    );
+    const imported = new Set(
+      [...source.matchAll(/from "openclaw\/plugin-sdk\/([a-z0-9-]+)"/g)].map((match) => match[1]),
+    );
+    expect([...imported].sort()).toEqual(
+      REQUIRED_OPENCLAW_SDK_EXPORTS.map((path) => path.slice("./plugin-sdk/".length)).sort(),
+    );
+    // OpenClaw ships its private subpaths as JavaScript-only facades without a
+    // `types` condition; only typed subpaths are a public plugin contract.
+    for (const subpath of imported) {
+      expect(openClawPkg.exports[`./plugin-sdk/${subpath}`]?.types, subpath).toBeDefined();
     }
   });
 

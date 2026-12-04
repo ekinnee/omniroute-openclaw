@@ -3,7 +3,7 @@ import type {
   ProviderFetchUsageSnapshotContext,
   ProviderResolveUsageAuthContext,
 } from "openclaw/plugin-sdk/plugin-entry";
-import type { ProviderUsageSnapshot } from "openclaw/plugin-sdk/provider-usage";
+import type { ProviderUsageSnapshot } from "openclaw/plugin-sdk/core";
 import {
   OMNIROUTE_API_KEY_ENV_VAR,
   OMNIROUTE_LABEL,
