@@ -8,6 +8,7 @@
   },
   "enabledByDefault": true,
   "providers": ["omniroute"],
+  "skills": ["./skills"],
   "contracts": {
     "embeddingProviders": ["omniroute"],
     "imageGenerationProviders": ["omniroute"],

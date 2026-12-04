@@ -26,6 +26,7 @@
   "files": [
     "dist",
     "openclaw.plugin.json",
+    "skills",
     "README.md",
     "CHANGELOG.md",
     "OMNIROUTE_SUPPORT.md",
