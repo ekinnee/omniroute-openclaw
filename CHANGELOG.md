@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-04
+
 ### Fixed
 
 - Usage authentication awaits OpenClaw's
@@ -14,7 +16,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   synchronous `resolveApiKeyFromConfigAndStore`, which made OpenClaw log a
   deprecation warning against the plugin. It returns the same first key and also
   resolves SecretRef-backed auth profiles. The replacement is available on the
-  `2026.10.10` floor.
+  `2026.10.10` floor
+  ([PR #118](https://github.com/ekinnee/omniroute-openclaw/pull/118)).
 
 ## [4.0.0] - 2026-12-04
 
@@ -416,7 +419,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added environment and onboarding-based API-key configuration.
 - Added custom gateway configuration and the initial `omniroute/auto` model.
 
-[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v4.0.1...HEAD
+[4.0.1]: https://github.com/ekinnee/omniroute-openclaw/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.1.0...v4.0.0
 [3.1.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.5.0...v3.0.0
