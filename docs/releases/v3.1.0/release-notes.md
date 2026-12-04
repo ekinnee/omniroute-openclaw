@@ -35,8 +35,9 @@ problem. It then drafts a sanitized report for you to review.
   ([PR #112](https://github.com/ekinnee/omniroute-openclaw/pull/112)). Since
   3.0.0, a speech `baseUrl` on a different origin needs its own `apiKey`, but
   OmniRoute speech still reported itself ready with only the shared key.
-  OpenClaw could then select it and fail. It now reports ready only when the
-  request would be sent.
+  OpenClaw could then select it and fail. Readiness now applies the same
+  rule, so OpenClaw does not select OmniRoute for an endpoint that synthesis
+  would reject.
 - **Explicit-proxy TLS stays with the provider origin**
   ([PR #112](https://github.com/ekinnee/omniroute-openclaw/pull/112)). OpenClaw
   applies an explicit proxy's `tls` settings to the destination connection. An
@@ -78,9 +79,9 @@ The README and support roadmap now document:
   generated output. The compatibility jobs passed on the OpenClaw `2026.7.1`
   floor, latest, and beta for each merged change.
 - The diagnostics skill's filters are tested with synthetic fixtures that plant
-  secrets in every field they read, including unparseable and empty input. An
-  independent review tried to make them leak; its findings were fixed before
-  merge.
+  secrets in the input, including in the fields the filters read, and with
+  unparseable and empty input. An independent review tried to make them leak;
+  its findings were fixed before merge.
 - During review, the packed plugin was installed on OpenClaw `2026.7.1` and
   `2026.12.2`, and the skill was listed as available on both.
 

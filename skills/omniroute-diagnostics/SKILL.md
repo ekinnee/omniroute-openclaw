@@ -169,8 +169,9 @@ openclaw logs --limit 500 --json 2>/dev/null | \
   node "$SKILL_SCRIPTS/log-summary.mjs"; echo "logs exit: ${PIPESTATUS[0]}"
 ```
 
-The filter reads only the structured model-fallback records that OpenClaw
-attributes to the `omniroute` provider. For each it prints the timestamp, HTTP
+The filter reads only structured log records that name `omniroute` as the
+provider; on current hosts these are mainly model-fallback records for chat
+requests. For each it prints the timestamp, HTTP
 status, OpenClaw's failure reason, the provider error code, and the request ID.
 It never searches or prints message text. A reason or code that is masked or
 not on its fixed list is shown as `other`, and a request ID with an unexpected
@@ -179,9 +180,10 @@ shape as `present`.
 - A non-zero logs exit, or "no log lines were read", means the logs command
   failed. That is not evidence that there were no errors. Ask the user to run
   the command and tell you what it reports.
-- No rows does not mean no failure. Failures in embeddings, images, speech,
-  search, and usage are not model-fallback records, and OpenClaw masks some
-  codes itself. For those, or when you need the exact error text, ask the user
+- No rows does not mean no failure. Embedding, image, speech, search, and
+  usage failures may not be logged as structured records that name the
+  provider, and OpenClaw masks some codes itself. For those, or when you need
+  the exact error text, ask the user
   to paste an excerpt they have checked for prompts, URLs, and credentials.
   Do not read the raw logs yourself.
 
