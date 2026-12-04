@@ -1,7 +1,10 @@
 name: Pull Request Labeler
 
+# GitHub blocks pull_request_target on public repositories by default
+# (enforced from 2026-12-02). Labeling needs no secrets, so run on
+# pull_request as GitHub recommends.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
@@ -14,9 +17,12 @@ concurrency:
 
 jobs:
   label:
+    # Fork pull requests receive a read-only token and cannot write labels;
+    # maintainers label those by hand.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Do not check out pull-request code in this write-token workflow.
+      # The labeler reads changed files through the API; no checkout needed.
       # v7; pin the implementation because this workflow can write PR labels.
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13
