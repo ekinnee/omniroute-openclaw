@@ -154,7 +154,8 @@ controls, so OpenClaw reports them as ignored overrides instead of claiming they
 applied. OmniRoute's `/v1/models` response does not say which image models honor these
 controls, and support differs by model and operation. In live checks against OmniRoute
 v3.8.54, Codex GPT Image 2.5 Flare and Sunburst honored `background: "transparent"` and
-`quality: "high"` for generation, but ignored both for single-image edits. Codex image
+`quality: "high"` for generation. OmniRoute v3.8.54's edit route drops both controls before
+the request reaches the provider; OmniRoute PR #20696 forwards them. Codex image
 routes return PNG regardless of the requested format; OmniRoute releases after v3.8.54
 reject a non-PNG `output_format` for those routes.
 
