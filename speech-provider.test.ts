@@ -208,7 +208,9 @@ describe("OmniRoute speech provider", () => {
 
     await expect(
       buildOmniRouteSpeechProvider().synthesize(speechRequest({ model: undefined })),
-    ).rejects.toThrow(/requires an explicit model/);
+    ).rejects.toThrow(
+      /requires an explicit model: set tts\.providers\.omniroute\.model \(messages\.tts\.providers\.omniroute\.model on older/,
+    );
   });
 
   it("reports the provider as configured only when a model and credential exist", async () => {
