@@ -7,35 +7,43 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-04
+
 ### Fixed
 
 - A redirect to another origin no longer receives the request's target TLS
   settings, such as a private CA or client certificate from `request.tls` or
   an explicit proxy's `request.proxy.tls`. Same-origin redirects keep them, and
   proxy routing is unchanged. This uses OpenClaw's public per-hop
-  `resolveDispatcherPolicy`, which the `2026.10.10` floor provides.
+  `resolveDispatcherPolicy`, which the `2026.10.10` floor provides
+  ([PR #116](https://github.com/ekinnee/omniroute-openclaw/pull/116)).
 
 ### Changed
 
 - **Breaking:** the minimum OpenClaw version is now `2026.10.10`, with peer and
   plugin API ranges `>=2026.10.10-0`. OpenClaw no longer maintains the `2026.7`
-  line. Hosts on an older OpenClaw can stay on `3.1.0`.
+  line. Hosts on an older OpenClaw can stay on `3.1.0`
+  ([PR #115](https://github.com/ekinnee/omniroute-openclaw/pull/115)).
 - Provider readiness and the standalone catalog audit call OpenClaw's async
   auth and runtime-config APIs directly. The fallbacks for hosts without them
   are removed
-  ([#88](https://github.com/ekinnee/omniroute-openclaw/issues/88)).
+  ([#88](https://github.com/ekinnee/omniroute-openclaw/issues/88),
+  [PR #115](https://github.com/ekinnee/omniroute-openclaw/pull/115)).
 - Errors and documentation name only the current configuration paths
-  (`memory.search`, `tts.providers.omniroute`).
+  (`memory.search`, `tts.providers.omniroute`)
+  ([PR #115](https://github.com/ekinnee/omniroute-openclaw/pull/115)).
 - Stop importing `provider-web-fetch`, `music-generation`, and `provider-usage`,
   which OpenClaw made private, JavaScript-only SDK subpaths after July 2026.
   A future OpenClaw release could remove their exports, and a missing export
   stops the whole plugin from loading. Music generation now builds its asset
-  directly, and usage takes its type from the public `core` subpath.
+  directly, and usage takes its type from the public `core` subpath
+  ([PR #115](https://github.com/ekinnee/omniroute-openclaw/pull/115)).
 - Web fetch's `text` mode uses a plugin-local Markdown-to-text conversion
   adapted from OpenClaw 2026.7.1's. It keeps fenced and inline code verbatim
   and runs in linear time, so a hostile page cannot stall the Gateway.
   Uncommon Markdown, such as tilde fences or escaped punctuation, is
-  converted more coarsely than by newer OpenClaw releases.
+  converted more coarsely than by newer OpenClaw releases
+  ([PR #115](https://github.com/ekinnee/omniroute-openclaw/pull/115)).
 
 ## [3.1.0] - 2026-12-04
 
@@ -399,7 +407,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added environment and onboarding-based API-key configuration.
 - Added custom gateway configuration and the initial `omniroute/auto` model.
 
-[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.1.0...v4.0.0
 [3.1.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.4.0...v2.5.0
