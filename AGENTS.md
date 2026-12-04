@@ -37,6 +37,14 @@ Use [README.md](README.md) for installation and user-facing configuration. This 
 - Preserve the provider identifier `omniroute`.
 - The authenticated OmniRoute `GET /v1/models` response is authoritative. Preserve advertised model IDs and capabilities; do not synthesize `auto`, defaults, fallback models, or inferred capabilities.
 - Use public `openclaw/plugin-sdk/*` APIs for OpenClaw integration; do not couple the plugin to OpenClaw internals.
+  A subpath without a `types` export condition is a private, JavaScript-only facade
+  whose exports can disappear in any release, and a missing export stops the whole
+  plugin from loading; `index.test.ts` rejects such imports against the installed
+  floor. When no typed subpath exports a helper, keep a small, attributed
+  plugin-local copy.
+- Keep processing of gateway responses and fetched content linear in input size; it
+  runs on the Gateway's event loop. Check copied code for regex backtracking and
+  test a large worst case.
 - Add or adjust focused Vitest coverage for behavior changes. Update the manifest, package metadata, README, and support roadmap when public ownership, contracts, or compatibility changes.
 - Avoid broad refactors mixed with a behavior fix. Keep capability-specific changes scoped to the affected adapter unless shared ownership is genuinely required.
 
@@ -76,6 +84,22 @@ appears only outside isolation is not a regression in this change, but it can ex
 a defect in the installed release: before dismissing it, reproduce it with this
 checkout's manifest installed under the temporary state directory.
 
+### Raising the OpenClaw floor or adopting a new host release
+
+- Change the floor everywhere at once: `package.json` (peer range,
+  `openclaw.compat`, `openclaw.build`), `pnpm-lock.yaml`, the floor row and
+  `OPENCLAW_BUILD_VERSION` in `.github/workflows/upstream-compatibility.yml`, and
+  `EXPECTED_COMPATIBILITY_FLOOR` in `.github/scripts/upstream-compatibility-probe.mjs`.
+- With a `>=X-0` peer range, pnpm's lowest-version resolution picks a prerelease of
+  `X`. Pin the exact version, run `pnpm install --lockfile-only`, then restore the
+  range and run it again, so the build compiles against the stable floor.
+- Build against the new floor and fix type errors instead of shimming them.
+- Check every `@deprecated` member in the floor's and the current host's type
+  definitions against the runtime source. Include methods OpenClaw passes into hook
+  contexts, such as usage auth's `resolveApiKeyFromConfigAndStore`, not only imports.
+  At runtime these appear as `DEP_PLUGIN_SDK` warnings; in an isolated state
+  directory, `openclaw status --usage --json` runs the usage hook.
+
 For documentation-only changes, still run `git diff --check`. For this pair of instruction files, also verify the link rather than copying content:
 
 ```bash
@@ -95,6 +119,19 @@ A release updates every release-owned file together: `package.json` (version),
 section and compare links), `OMNIROUTE_SUPPORT.md` (current plugin version), and a
 versioned record at `docs/releases/v<version>/release-notes.md`. Do not land a
 release without the versioned release note; add it in a follow-up if it was missed.
+
+Verify a publication on ClawHub, not only in the workflow. A new version can take
+10–15 minutes to appear.
+
+- `clawhub package inspect @ekinnee/omniroute-provider --version <version> --json`
+  should show the version as latest, clean scans, and the expected compatibility.
+- `clawhub package download @ekinnee/omniroute-provider --version <version>` checks
+  the published digests. Compare the packaged files with the release commit;
+  ClawHub's packing drops `package.json`'s `packageManager` field.
+- To check installation, install into an isolated state directory with `HOME`,
+  `OPENCLAW_STATE_DIR`, and a private `TMPDIR` under `/tmp`. OpenClaw refuses temp
+  roots under group-writable ancestors such as `/mnt/projects`, and OpenClaw
+  `2026.10.10` and later need `--accept-capabilities` for this community plugin.
 
 ## Instruction-file convention
 
