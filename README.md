@@ -288,10 +288,17 @@ The plugin bundles an `omniroute-diagnostics` skill that OpenClaw makes
 available to agents once the plugin is enabled; check with
 `openclaw skills list`. Ask your agent to diagnose an OmniRoute problem or
 to draft a bug report. The skill collects versions and non-secret
-configuration, runs the catalog audit, reads recent Gateway logs, matches
-common errors, and decides whether OmniRoute, OpenClaw, or this plugin owns
-the problem. It never prints API keys, keeps the investigation read-only,
-and drafts a sanitized report for you to review instead of posting it.
+configuration, runs the catalog audit for the affected agent, summarizes
+recent Gateway logs, matches common errors, and decides whether OmniRoute,
+OpenClaw, or this plugin owns the problem.
+
+The skill works from the failure that already happened. Unless you ask, it
+sends no inference request, does not refresh the model catalog, and does not
+post anything. It reads auth status and Gateway logs only through bundled
+filters that pass on the credential source label and each log line's
+timestamp, status, error code, and request ID, so prompts, URLs, and key
+material in that output stay out of the conversation. It drafts a sanitized
+report for you to review.
 
 ## How It Works
 
