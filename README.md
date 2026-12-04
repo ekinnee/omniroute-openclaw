@@ -149,6 +149,15 @@ Configure a specific image model from OmniRoute's `GET /v1/models` response:
 
 Image editing requires OmniRoute v3.8.11 or newer. For an edit, supply exactly one reference image and select an OmniRoute model that supports image editing. The plugin sends the reference image as a data URL in a JSON request to `/v1/images/edits`. Masks and multiple reference images are not currently supported.
 
+The plugin does not declare OpenClaw's `quality`, `background`, or `outputFormat` image
+controls, so OpenClaw reports them as ignored overrides instead of claiming they were
+applied. OmniRoute's `/v1/models` response does not say which image models honor these
+controls, and support differs by model and operation. In live checks against OmniRoute
+v3.8.54, Codex GPT Image 2.5 Flare and Sunburst honored `background: "transparent"` and
+`quality: "high"` for generation, but ignored both for single-image edits. Codex image
+routes return PNG regardless of the requested format; OmniRoute releases after v3.8.54
+reject a non-PNG `output_format` for those routes.
+
 The plugin does not default image generation or editing to `auto`; use a model that OmniRoute advertises for the requested operation.
 
 ### Video Generation
