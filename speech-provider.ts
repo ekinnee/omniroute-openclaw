@@ -67,6 +67,40 @@ function readSpeechProviderConfig(rawConfig: Record<string, unknown>): Record<st
     ?? rawConfig;
 }
 
+type SpeechHostConfig = SpeechRequest["cfg"] | undefined;
+
+/**
+ * Resolve the speech endpoint and the provider settings it may inherit.
+ * Only the provider's own origin inherits the shared key, headers, auth, and
+ * target TLS; another origin needs a dedicated speech apiKey.
+ */
+function resolveSpeechEndpoint(cfg: SpeechHostConfig, configuredSpeech: Record<string, unknown>) {
+  const baseUrl = resolveOmniRouteBaseUrl({
+    config: cfg,
+    overrideBaseUrl: configuredSpeech.baseUrl,
+  });
+  return {
+    baseUrl,
+    ...scopeOmniRouteRequestToOrigin({
+      baseUrl,
+      providerBaseUrl: resolveOmniRouteBaseUrl({ config: cfg }),
+      request: cfg?.models?.providers?.[OMNIROUTE_PROVIDER_ID]?.request,
+    }),
+  };
+}
+
+/** Readiness applies synthesis's origin rule; an invalid URL is not ready on shared credentials. */
+function canUseSharedSpeechCredential(
+  cfg: SpeechHostConfig,
+  configuredSpeech: Record<string, unknown>,
+): boolean {
+  try {
+    return resolveSpeechEndpoint(cfg, configuredSpeech).sharesProviderOrigin;
+  } catch {
+    return false;
+  }
+}
+
 function normalizeSpeechProviderConfig(rawConfig: Record<string, unknown>): Record<string, unknown> {
   const raw = readSpeechProviderConfig(rawConfig);
   const apiKey = normalizeResolvedSecretInputString({
@@ -198,14 +232,17 @@ export function buildOmniRouteSpeechProvider(): AsyncSpeechProvider {
       const configuredSpeech = normalizeSpeechProviderConfig(providerConfig);
       return Boolean(
         readString(configuredSpeech.model, configuredSpeech.modelId) &&
-          (readString(configuredSpeech.apiKey) || isOmniRouteConfigured({ cfg })),
+          (readString(configuredSpeech.apiKey) ||
+            (canUseSharedSpeechCredential(cfg, configuredSpeech) && isOmniRouteConfigured({ cfg }))),
       );
     },
     isConfiguredAsync: async ({ cfg, providerConfig }) => {
       const configuredSpeech = normalizeSpeechProviderConfig(providerConfig);
       return Boolean(
         readString(configuredSpeech.model, configuredSpeech.modelId) &&
-          (readString(configuredSpeech.apiKey) || await isOmniRouteConfiguredAsync({ cfg })),
+          (readString(configuredSpeech.apiKey) ||
+            (canUseSharedSpeechCredential(cfg, configuredSpeech) &&
+              await isOmniRouteConfiguredAsync({ cfg }))),
       );
     },
     async synthesize(req) {
@@ -213,19 +250,16 @@ export function buildOmniRouteSpeechProvider(): AsyncSpeechProvider {
         throw new Error("OmniRoute speech requires non-empty text");
       }
       const configuredSpeech = normalizeSpeechProviderConfig(req.providerConfig);
-      const baseUrl = resolveOmniRouteBaseUrl({
-        config: req.cfg,
-        overrideBaseUrl: configuredSpeech.baseUrl,
-      });
-      const { sharesProviderOrigin, request: scopedRequest } = scopeOmniRouteRequestToOrigin({
-        baseUrl,
-        providerBaseUrl: resolveOmniRouteBaseUrl({ config: req.cfg }),
-        request: req.cfg.models?.providers?.[OMNIROUTE_PROVIDER_ID]?.request,
-      });
+      const { baseUrl, sharesProviderOrigin, request: scopedRequest } = resolveSpeechEndpoint(
+        req.cfg,
+        configuredSpeech,
+      );
       const configuredApiKey = readString(configuredSpeech.apiKey);
       if (!configuredApiKey && !sharesProviderOrigin) {
         throw new Error(
-          "OmniRoute speech requires messages.tts.providers.omniroute.apiKey for a different origin",
+          "OmniRoute speech requires its own apiKey for a different origin: set " +
+            "tts.providers.omniroute.apiKey (messages.tts.providers.omniroute.apiKey on older " +
+            "OpenClaw releases, including 2026.7.1)",
         );
       }
       const apiKey = configuredApiKey ?? await resolveOmniRouteApiKey({ cfg: req.cfg });
