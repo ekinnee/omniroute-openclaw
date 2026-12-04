@@ -52,8 +52,16 @@ openclaw config get models.providers.omniroute.baseUrl
 [ -n "$OMNIROUTE_API_KEY" ] && echo "OMNIROUTE_API_KEY is set"
 ```
 
-- `OMNIROUTE_API_KEY` takes precedence over a configured
-  `models.providers.omniroute.apiKey`, including a SecretRef.
+- Do not assume which credential wins. OpenClaw chooses among auth profiles,
+  `models.providers.omniroute.apiKey` (including a SecretRef), and
+  `OMNIROUTE_API_KEY` by its own rules. For example, with
+  `models.providers.omniroute.auth: "api-key"` and an explicit `apiKey`, the
+  configured key is used even when `OMNIROUTE_API_KEY` is set. To see the source
+  OpenClaw reports, run `openclaw models status --agent main --json` and read
+  `effective.kind` for the `omniroute` entry under `auth.providers`. Never
+  print that entry's `value` or `detail` fields; they can contain key material.
+- When a 401 could come from a stale key, say which candidate sources are set
+  and which source OpenClaw reports, rather than blaming one key.
 - The Gateway service can have a different environment from your shell, for
   example a systemd environment file. A key that is set in the shell can be
   missing from the Gateway, or the reverse. Ask the user how the Gateway is
@@ -123,8 +131,10 @@ Note the timestamp, model ID, status, error `code`, and request ID for each fail
 | 401 with code `provider_not_configured` | The OmniRoute route has no connected upstream account | OmniRoute configuration |
 | Other 401 or 403 | Invalid key, or the key lacks permission for that route | OmniRoute configuration |
 | 429, `model_cooldown`, or `rate_limit_error` | The upstream provider or OmniRoute is rate limiting | OmniRoute or upstream |
-| `OmniRoute embeddings require memorySearch.remote.apiKey for a different origin` | Since 3.0.0, an embedding `baseUrl` on another origin needs its own key | Configuration |
-| `OmniRoute speech requires messages.tts.providers.omniroute.apiKey for a different origin` | Same rule for speech | Configuration |
+| `OmniRoute embeddings require their own apiKey for a different origin` | Since 3.0.0, an embedding `remote.baseUrl` on another origin needs its own `remote.apiKey`; the error names the path for the host's OpenClaw version | Configuration |
+| `OmniRoute speech requires its own apiKey for a different origin` | Same rule for a speech `baseUrl`; OmniRoute also stops reporting itself ready for that speech endpoint | Configuration |
+| A different-origin embedding or speech endpoint fails TLS or auth despite its own key | Since 3.0.0 it no longer inherits provider headers, `request.auth`, or target TLS such as a private CA or client certificate | Configuration or known limitation |
+| An agent or speech persona sends the default key to another origin | OpenClaw merges per-agent memory-search overrides and personas field by field, so an override that changes only the URL keeps the default key | Configuration (set a dedicated key in the override) |
 | `request.tls is not supported with request.proxy.mode=explicit-proxy` | The SDK transport cannot combine target TLS with an explicit proxy | Known limitation |
 | Image `quality`, `background`, or `outputFormat` reported as ignored | Not declared until OmniRoute advertises per-model support (issue #102) | Known limitation |
 | No thinking selector | The model row lacks `effort_tiers` | OmniRoute catalog |
