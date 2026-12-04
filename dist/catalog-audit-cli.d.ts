@@ -17,8 +17,8 @@ export declare function parseOmniRouteCatalogAuditArgs(argv: readonly string[]):
 };
 export declare const OMNIROUTE_CATALOG_AUDIT_USAGE: string;
 /**
- * Standalone command implementation. A package bin can call this without needing
- * the native plugin-CLI API that is unavailable at the supported 2026.7.1 floor.
+ * Standalone command implementation, run by the package bin outside a
+ * running Gateway.
  */
 export declare function runOmniRouteCatalogAuditCli(argv: readonly string[], options?: OmniRouteCatalogAuditCliOptions): Promise<void>;
 /** Entry point for the future package `bin` declaration. It only reads config and performs GET. */

@@ -20,13 +20,6 @@ type ConfiguredParams = {
   agentDir?: string;
 };
 
-// Optional public exports let the same artifact load on the supported SDK floor.
-const authSdk: typeof providerAuth & {
-  isProviderAuthProfileConfiguredAsync?: (
-    params: Parameters<typeof providerAuth.isProviderAuthProfileConfigured>[0],
-  ) => Promise<boolean>;
-} = providerAuth;
-
 function hasDirectCredential(cfg: unknown): boolean {
   return Boolean(
     providerAuth.hasConfiguredSecretInput(readConfiguredProviderCredential(cfg)) ||
@@ -35,6 +28,9 @@ function hasDirectCredential(cfg: unknown): boolean {
   );
 }
 
+// OpenClaw still calls synchronous readiness hooks through its deprecated
+// synchronous helpers, and requires one for speech, until its January 2027
+// release removes them. Async readiness below is the supported path.
 export function isOmniRouteConfigured(params: ConfiguredParams): boolean {
   return hasDirectCredential(params.cfg) ||
     providerAuth.isProviderAuthProfileConfigured({
@@ -45,10 +41,10 @@ export function isOmniRouteConfigured(params: ConfiguredParams): boolean {
 
 export async function isOmniRouteConfiguredAsync(params: ConfiguredParams): Promise<boolean> {
   if (hasDirectCredential(params.cfg)) return true;
-  // Only an absent capability selects the old path; async failures stay visible.
-  const checkProfile = authSdk.isProviderAuthProfileConfiguredAsync
-    ?? providerAuth.isProviderAuthProfileConfigured;
-  return await checkProfile({ provider: OMNIROUTE_PROVIDER_ID, agentDir: params.agentDir });
+  return await providerAuth.isProviderAuthProfileConfiguredAsync({
+    provider: OMNIROUTE_PROVIDER_ID,
+    agentDir: params.agentDir,
+  });
 }
 
 export async function resolveOmniRouteApiKey(params: {

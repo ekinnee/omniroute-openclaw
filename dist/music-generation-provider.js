@@ -1,5 +1,3 @@
-// OmniRoute music generation provider using public SDK registration contracts.
-import { generatedMusicAssetFromBase64 } from "openclaw/plugin-sdk/music-generation";
 import { isOmniRouteConfigured, isOmniRouteConfiguredAsync, resolveOmniRouteApiKey } from "./auth.js";
 import { assertOmniRouteOk, downloadOmniRouteMusicAsset, OMNIROUTE_JSON_READ_OPTIONS, postOmniRouteJson, readOmniRouteJson, resolveOmniRouteHttpRequestConfig, } from "./http.js";
 import { OMNIROUTE_DEFAULT_BASE_URL, OMNIROUTE_LABEL, OMNIROUTE_PROVIDER_ID, } from "./models.js";
@@ -95,12 +93,12 @@ async function materializeMusicItem(item, index, timeoutMs) {
     if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(item.b64_json.trim())) {
         throw new Error("OmniRoute music generation response contained invalid base64 audio data");
     }
-    const asset = generatedMusicAssetFromBase64({
-        base64: item.b64_json,
+    // The strict base64 check above makes a direct decode exact.
+    const asset = {
+        buffer: Buffer.from(item.b64_json.trim(), "base64"),
         mimeType,
-        index,
         fileName: resolveMusicFileName(item, index, mimeType),
-    });
+    };
     if (asset.buffer.length === 0) {
         throw new Error("OmniRoute music generation response missing audio data");
     }

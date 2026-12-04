@@ -6,10 +6,11 @@ Current release: `3.1.0`. See the [changelog](CHANGELOG.md) for version history
 and the [GitHub Release](https://github.com/ekinnee/omniroute-openclaw/releases/tag/v3.1.0)
 for the compatibility contract and verification record.
 
-The supported OpenClaw floor remains `2026.7.1`. On hosts that expose the async
-SDK APIs, provider readiness and standalone catalog auditing use awaited auth
-checks and cold config preparation. Older hosts use their existing synchronous
-APIs; a failed async operation is never retried through the older path.
+This plugin requires OpenClaw `2026.10.10` or newer. Provider readiness and the
+standalone catalog audit use OpenClaw's async auth checks and runtime-config
+preparation. On an older OpenClaw, install `3.1.0`, the last release for the
+`2026.7.1` floor:
+`openclaw plugins install clawhub:@ekinnee/omniroute-provider@3.1.0`.
 
 ## Quick Start
 
@@ -50,9 +51,7 @@ the selected route fails as a request/configuration error without cooling down
 the shared OmniRoute credential. Connect the upstream account or select an
 available route. Other authentication and permission errors keep OpenClaw's
 normal handling; the plugin does not exempt generic 401 or 403 responses.
-This behavior is verified on OpenClaw 2026.10.10 and newer tested hosts. The
-supported 2026.7.1 package has an existing error-hook loading limitation, so
-install compatibility with that floor does not provide this classification fix.
+This behavior is verified on OpenClaw 2026.10.10 and newer tested hosts.
 
 ## Upgrading to 2.0.0
 
@@ -126,15 +125,14 @@ Configure a specific embedding model from OmniRoute's `GET /v1/models` response:
 }
 ```
 
-Current OpenClaw releases use `memory.search`, with per-agent overrides under
-`agents.entries.<id>.memory.search`. Older releases, including the `2026.7.1`
-floor, use `agents.defaults.memorySearch` and per-agent `memorySearch` entries
-instead. Each release rejects the other's paths; `openclaw doctor --fix`
-migrates an older configuration.
+OpenClaw configures embeddings under `memory.search`, with per-agent overrides
+under `agents.entries.<id>.memory.search`. Configurations written for OpenClaw
+before `2026.8.1` use `agents.defaults.memorySearch` instead; run
+`openclaw doctor --fix` after upgrading OpenClaw to migrate them.
 
 The plugin does not default embeddings to `auto`. Embedding model and dimensionality are part of the vector index identity, so changing either can invalidate an existing index or make queries fail.
 
-A `remote.baseUrl` on the same origin as the effective OmniRoute gateway can use the provider credential. If the scheme, hostname, or effective port differs, set a dedicated `remote.apiKey` (`memory.search.remote.apiKey`, or `agents.defaults.memorySearch.remote.apiKey` on older releases). The alternate endpoint receives only that key and any embedding-specific `remote.headers`. It does not receive provider-wide authentication, headers, or target TLS settings such as a private CA or client certificate, so an endpoint that needs those can fail even with its own key. These stopped being sent in 3.0.0, and an explicit proxy's `request.proxy.tls` in 3.1.0. The configured proxy routing and private-network policy still apply.
+A `remote.baseUrl` on the same origin as the effective OmniRoute gateway can use the provider credential. If the scheme, hostname, or effective port differs, set a dedicated `remote.apiKey` (`memory.search.remote.apiKey`). The alternate endpoint receives only that key and any embedding-specific `remote.headers`. It does not receive provider-wide authentication, headers, or target TLS settings such as a private CA or client certificate, so an endpoint that needs those can fail even with its own key. These stopped being sent in 3.0.0, and an explicit proxy's `request.proxy.tls` in 3.1.0. The configured proxy routing and private-network policy still apply.
 
 OpenClaw merges per-agent memory-search settings field by field. A per-agent override that changes only `remote.baseUrl` keeps the default `remote.apiKey` and `remote.headers`, and the plugin cannot tell an inherited key from one set for that endpoint. When an agent points embeddings at a different origin, set its own `remote.apiKey` and `remote.headers` in the same override. Use an empty map (`remote.headers: {}`) when that endpoint needs no headers; leaving `remote.headers` out keeps the default headers.
 
@@ -221,14 +219,19 @@ shared OmniRoute credential and base URL configuration.
 ```
 
 OpenClaw supplies the target `url`, `extractMode` (`markdown` or `text`), and
-host-owned `maxChars` limit. The plugin requests OmniRoute markdown, projects
-plain text with OpenClaw's public helper when requested, preserves the final
-URL, title, extractor, and upstream truncation signal, and leaves final content
+host-owned `maxChars` limit. The plugin requests OmniRoute markdown and, in
+`text` mode, removes the Markdown decoration with a plugin-local conversion
+adapted from OpenClaw 2026.7.1's, because OpenClaw no longer exports that
+helper publicly. Fenced and inline code are kept verbatim, and the conversion
+runs in linear time on untrusted pages. Uncommon Markdown, such as tilde fences
+or escaped punctuation, is converted more coarsely than by newer OpenClaw
+releases. The plugin preserves
+the final URL, title, extractor, and upstream truncation signal, and leaves final content
 length enforcement to OpenClaw. Private, loopback, and other special-use target
 hostnames are rejected before forwarding. OmniRoute's provider-selection,
 depth, selector-wait, link-list, metadata-description, and screenshot options
-are not exposed because they are outside the OpenClaw 2026.7.1 web-fetch
-contract.
+are not exposed because OpenClaw's `web_fetch` tool accepts only a URL, an
+extract mode, and a character limit.
 
 ### Text to Speech
 
@@ -252,8 +255,9 @@ configuration or environment variables:
 }
 ```
 
-Current OpenClaw releases use top-level `tts`. Older releases, including the
-`2026.7.1` floor, use `messages.tts` with the same contents.
+Configurations written for OpenClaw before `2026.8.1` use `messages.tts` instead
+of top-level `tts`; run `openclaw doctor --fix` after upgrading OpenClaw to
+migrate them.
 
 Supported voices are the OpenAI-compatible voice IDs exposed by the plugin. Supported
 formats are `mp3`, `opus`, and `wav`; voice notes default to `opus`, while audio files
@@ -263,8 +267,7 @@ formats, and responses whose MIME type or bytes do not match the requested forma
 The speech config may also set its own `apiKey` and `baseUrl`. A speech `baseUrl` on the
 same origin as the effective OmniRoute gateway can use the provider credential. If the
 scheme, hostname, or effective port differs, set a dedicated speech `apiKey`
-(`tts.providers.omniroute.apiKey`, or `messages.tts.providers.omniroute.apiKey` on older
-releases). That endpoint receives only that key; provider-wide authentication, headers,
+(`tts.providers.omniroute.apiKey`). That endpoint receives only that key; provider-wide authentication, headers,
 and target TLS settings such as a private CA or client certificate are not sent to it, so
 an endpoint that needs them can fail even with its own key. The configured proxy routing
 and private-network policy still apply. Without a dedicated key, OmniRoute does not report

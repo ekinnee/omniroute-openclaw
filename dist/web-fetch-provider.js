@@ -1,10 +1,63 @@
-import { markdownToText } from "openclaw/plugin-sdk/provider-web-fetch";
 import { normalizeResolvedSecretInputString } from "openclaw/plugin-sdk/secret-input-runtime";
 import { isBlockedHostnameOrIp, SsrFBlockedError } from "openclaw/plugin-sdk/ssrf-runtime";
 import { OMNIROUTE_JSON_READ_OPTIONS, postOmniRouteJson, readOmniRouteJson, resolveOmniRouteHttpRequestConfig, } from "./http.js";
 import { resolveOmniRouteApiKey } from "./auth.js";
 import { resolveOmniRouteBaseUrl } from "./base-url.js";
 import { OMNIROUTE_API_KEY_ENV_VAR, OMNIROUTE_DEFAULT_BASE_URL, OMNIROUTE_LABEL, OMNIROUTE_PROVIDER_ID, } from "./models.js";
+// Adapted from OpenClaw 2026.7.1 `markdownToText` (MIT License, Copyright (c) 2026
+// OpenClaw Foundation), which OpenClaw no longer exports from a public SDK
+// subpath. Fetched pages are untrusted, so every step below runs in linear
+// time, and code is held aside so its contents stay verbatim.
+function normalizeWhitespace(value) {
+    const lines = value.replace(/\r/g, "").split("\n");
+    for (let index = 0; index < lines.length; index += 1) {
+        const line = lines[index];
+        let end = line.length;
+        while (end > 0 && (line[end - 1] === " " || line[end - 1] === "\t")) {
+            end -= 1;
+        }
+        lines[index] = line.slice(0, end);
+    }
+    return lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
+}
+/** Removes Markdown decoration for OpenClaw's plain-text extract mode. */
+export function markdownToText(markdown) {
+    const held = [];
+    const hold = (literal) => `\0${held.push(literal) - 1}\0`;
+    // NUL marks held code below and carries no meaning in fetched text.
+    const source = markdown.replaceAll("\0", "");
+    let text = "";
+    let pos = 0;
+    while (pos < source.length) {
+        const open = source.indexOf("```", pos);
+        if (open === -1) {
+            text += source.slice(pos);
+            break;
+        }
+        text += source.slice(pos, open);
+        const afterOpen = open + 3;
+        const close = source.indexOf("```", afterOpen);
+        if (close === -1) {
+            text += source.slice(open);
+            break;
+        }
+        const firstLineEnd = source.indexOf("\n", afterOpen);
+        const contentStart = firstLineEnd === -1 || firstLineEnd > close ? afterOpen : firstLineEnd + 1;
+        const code = source.slice(contentStart, close);
+        // The final line break stays outside so blank lines collapse as in prose.
+        text += code.endsWith("\n") ? `${hold(code.slice(0, -1))}\n` : hold(code);
+        pos = close + 3;
+    }
+    text = text.replace(/`([^`]+)`/g, (_match, code) => hold(code));
+    // Each label and destination scan stops at the next bracket.
+    text = text.replace(/!\[[^[\]]*\]\([^)[]+\)/g, "");
+    text = text.replace(/\[([^[\]]+)\]\([^)[]+\)/g, "$1");
+    text = text.replace(/^#{1,6}\s+/gm, "");
+    text = text.replace(/^[^\S\n]*[-*+]\s+/gm, "");
+    text = text.replace(/^[^\S\n]*\d+\.\s+/gm, "");
+    const restore = (value) => value.replace(/\0(\d+)\0/g, (_match, index) => restore(held[Number(index)]));
+    return restore(normalizeWhitespace(text));
+}
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_ERROR_DETAIL_CHARS = 512;
 function readRecord(value) {

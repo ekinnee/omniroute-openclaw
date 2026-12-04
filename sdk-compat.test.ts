@@ -1,12 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sdk = vi.hoisted(() => ({
-  asyncAuth: true,
-  asyncConfig: true,
   profile: vi.fn(),
   profileAsync: vi.fn(),
   envKey: vi.fn(),
-  config: vi.fn(),
   configAsync: vi.fn(),
   capture: vi.fn(),
 }));
@@ -15,15 +12,11 @@ vi.mock("openclaw/plugin-sdk/provider-auth", async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   resolveEnvApiKey: sdk.envKey,
   isProviderAuthProfileConfigured: sdk.profile,
-  get isProviderAuthProfileConfiguredAsync() {
-    return sdk.asyncAuth ? sdk.profileAsync : undefined;
-  },
+  isProviderAuthProfileConfiguredAsync: sdk.profileAsync,
 }));
-vi.mock("openclaw/plugin-sdk/runtime-config-snapshot", () => ({
-  getRuntimeConfig: sdk.config,
-  get captureRuntimeConfigAsyncReader() {
-    return sdk.asyncConfig ? sdk.capture : undefined;
-  },
+vi.mock("openclaw/plugin-sdk/runtime-config-snapshot", async (importOriginal) => ({
+  ...await importOriginal<Record<string, unknown>>(),
+  captureRuntimeConfigAsyncReader: sdk.capture,
 }));
 
 let auth: typeof import("./auth.js");
@@ -54,11 +47,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sdk.asyncAuth = sdk.asyncConfig = true;
   sdk.profile.mockReturnValue(false);
   sdk.profileAsync.mockResolvedValue(false);
   sdk.envKey.mockReturnValue(undefined);
-  sdk.config.mockReturnValue({});
   sdk.configAsync.mockResolvedValue({});
   sdk.capture.mockReturnValue(sdk.configAsync);
   vi.stubEnv("OMNIROUTE_API_KEY", "");
@@ -105,17 +96,17 @@ describe("SDK readiness compatibility", () => {
     expect(sdk.profile).not.toHaveBeenCalled();
   });
 
-  it("retains immediate sync hooks and falls back only when the async export is absent", async () => {
-    sdk.asyncAuth = false;
+  it("keeps immediate sync hooks for OpenClaw's deprecated synchronous helpers", async () => {
     for (const ready of [false, true]) {
       sdk.profile.mockReturnValue(ready);
+      sdk.profileAsync.mockResolvedValue(!ready);
       for (const [name, build] of providers) {
         const provider = build();
         expect(provider.isConfigured!(context()), name).toBe(ready);
-        expect(await provider.isConfiguredAsync!(context()), name).toBe(ready);
+        // The async hook never consults the deprecated synchronous check.
+        expect(await provider.isConfiguredAsync!(context()), name).toBe(!ready);
       }
     }
-    expect(sdk.profileAsync).not.toHaveBeenCalled();
   });
 
   it("does not retry rejected async auth through the deprecated API", async () => {
@@ -154,17 +145,6 @@ describe("SDK cold audit compatibility", () => {
     finish(config);
     await pending;
     expect(opts.loadAudit).toHaveBeenCalledWith(expect.objectContaining({ config }));
-    expect(sdk.config).not.toHaveBeenCalled();
-  });
-
-  it("uses the old reader when the async export is absent", async () => {
-    sdk.asyncConfig = false;
-    sdk.config.mockReturnValue(config);
-    const opts = options();
-    await runAudit([], opts);
-    expect(sdk.config).toHaveBeenCalledExactlyOnceWith();
-    expect(opts.loadAudit).toHaveBeenCalledWith(expect.objectContaining({ config }));
-    expect(sdk.capture).not.toHaveBeenCalled();
   });
 
   it("bypasses all config preparation for injected config, help, and invalid args", async () => {
@@ -172,17 +152,15 @@ describe("SDK cold audit compatibility", () => {
     await runAudit([], { ...opts, config: {} });
     await runAudit(["--help"], opts);
     await expect(runAudit(["--invalid"], opts)).rejects.toThrow("Unknown catalog audit option");
-    expect(sdk.config).not.toHaveBeenCalled();
     expect(sdk.capture).not.toHaveBeenCalled();
     expect(sdk.configAsync).not.toHaveBeenCalled();
   });
 
-  it("propagates async preparation failures without sync fallback or audit", async () => {
+  it("propagates async preparation failures without starting the audit", async () => {
     const error = new Error("fixture async config failure");
     sdk.configAsync.mockRejectedValueOnce(error);
     const opts = options();
     await expect(runAudit([], opts)).rejects.toBe(error);
-    expect(sdk.config).not.toHaveBeenCalled();
     expect(opts.loadAudit).not.toHaveBeenCalled();
   });
 });

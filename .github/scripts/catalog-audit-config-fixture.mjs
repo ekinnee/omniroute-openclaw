@@ -14,7 +14,7 @@ const report = {
 
 if (process.argv[2] === "--child") {
   // The parent sets process selectors before this fresh process imports any SDK.
-  const [entryPath, scenario, fixtureRoot, agentSchema] = process.argv.slice(3);
+  const [entryPath, scenario, fixtureRoot] = process.argv.slice(3);
   const { runOmniRouteCatalogAuditCli } = await import(pathToFileURL(entryPath).href);
   const json = scenario !== "default-text";
   const named = scenario === "named-json";
@@ -40,10 +40,8 @@ if (process.argv[2] === "--child") {
   const output = writes.join("");
   if (json) assert.deepEqual(JSON.parse(output), report);
   else assert.match(output, /^OmniRoute catalog audit: 0 models\nBase URL: https:\/\/fixture.example\/v1\n/);
-  console.log(JSON.stringify({ scenario, agentSchema, configLoaded: true, agent: expectedAgent, json }));
+  console.log(JSON.stringify({ scenario, configLoaded: true, agent: expectedAgent, json }));
 } else {
-  const agentSchema = process.argv[2];
-  assert.ok(["list", "entries"].includes(agentSchema), "Specify the target SDK agent schema: list or entries");
   const requireFromInstall = createRequire(resolve(process.cwd(), "package.json"));
   const entryPath = requireFromInstall.resolve("@ekinnee/omniroute-provider/dist/catalog-audit-cli.js");
   const fixtureRoot = mkdtempSync(join(tmpdir(), "omniroute-config-fixture-"));
@@ -56,9 +54,8 @@ if (process.argv[2] === "--child") {
       const ids = scenario === "named-json" ? ["primary", "research"] : ["primary"];
       const agents = {
         defaults: { workspace: join(fixtureRoot, "workspace") },
-        ...(agentSchema === "entries"
-          ? { ownership: "explicit", entries: Object.fromEntries(ids.map((id) => [id, { agentDir: join(fixtureRoot, id) }])) }
-          : { list: ids.map((id) => ({ id, agentDir: join(fixtureRoot, id) })) }),
+        ownership: "explicit",
+        entries: Object.fromEntries(ids.map((id) => [id, { agentDir: join(fixtureRoot, id) }])),
       };
       writeFileSync(configPath, JSON.stringify({
         agents,
@@ -66,7 +63,7 @@ if (process.argv[2] === "--child") {
           baseUrl: report.baseUrl, apiKey: "${OMNIROUTE_API_KEY}", models: [],
         } } },
       }));
-      const result = spawnSync(process.execPath, [scriptPath, "--child", entryPath, scenario, fixtureRoot, agentSchema], {
+      const result = spawnSync(process.execPath, [scriptPath, "--child", entryPath, scenario, fixtureRoot], {
         cwd: fixtureRoot,
         // An allowlist excludes inherited config selectors and real credentials.
         env: {

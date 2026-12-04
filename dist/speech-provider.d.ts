@@ -1,5 +1,5 @@
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
-type SpeechProvider = Parameters<OpenClawPluginApi["registerSpeechProvider"]>[0];
+import type { SpeechProviderPlugin } from "openclaw/plugin-sdk/core";
+type SpeechProvider = SpeechProviderPlugin;
 type AsyncSpeechProvider = SpeechProvider & {
     isConfiguredAsync: (ctx: Parameters<SpeechProvider["isConfigured"]>[0]) => Promise<boolean>;
 };

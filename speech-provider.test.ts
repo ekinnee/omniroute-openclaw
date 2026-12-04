@@ -152,7 +152,7 @@ describe("OmniRoute speech provider", () => {
         cfg: scopedProviderConfig as never,
       }),
     ).rejects.toThrow(
-      /own apiKey for a different origin: set tts\.providers\.omniroute\.apiKey \(messages\.tts\.providers\.omniroute\.apiKey/,
+      /own apiKey for a different origin: set tts\.providers\.omniroute\.apiKey$/,
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -209,7 +209,7 @@ describe("OmniRoute speech provider", () => {
     await expect(
       buildOmniRouteSpeechProvider().synthesize(speechRequest({ model: undefined })),
     ).rejects.toThrow(
-      /requires an explicit model: set tts\.providers\.omniroute\.model \(messages\.tts\.providers\.omniroute\.model on older/,
+      /requires an explicit model: set tts\.providers\.omniroute\.model to a model advertised/,
     );
   });
 

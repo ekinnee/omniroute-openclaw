@@ -7,6 +7,28 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the minimum OpenClaw version is now `2026.10.10`, with peer and
+  plugin API ranges `>=2026.10.10-0`. OpenClaw no longer maintains the `2026.7`
+  line. Hosts on an older OpenClaw can stay on `3.1.0`.
+- Provider readiness and the standalone catalog audit call OpenClaw's async
+  auth and runtime-config APIs directly. The fallbacks for hosts without them
+  are removed
+  ([#88](https://github.com/ekinnee/omniroute-openclaw/issues/88)).
+- Errors and documentation name only the current configuration paths
+  (`memory.search`, `tts.providers.omniroute`).
+- Stop importing `provider-web-fetch`, `music-generation`, and `provider-usage`,
+  which OpenClaw made private, JavaScript-only SDK subpaths after July 2026.
+  A future OpenClaw release could remove their exports, and a missing export
+  stops the whole plugin from loading. Music generation now builds its asset
+  directly, and usage takes its type from the public `core` subpath.
+- Web fetch's `text` mode uses a plugin-local Markdown-to-text conversion
+  adapted from OpenClaw 2026.7.1's. It keeps fenced and inline code verbatim
+  and runs in linear time, so a hostile page cannot stall the Gateway.
+  Uncommon Markdown, such as tilde fences or escaped punctuation, is
+  converted more coarsely than by newer OpenClaw releases.
+
 ## [3.1.0] - 2026-12-04
 
 ### Added

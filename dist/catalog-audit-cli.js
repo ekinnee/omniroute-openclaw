@@ -1,7 +1,6 @@
 import { auditOmniRouteCatalog, formatOmniRouteCatalogAuditReport, } from "./catalog-audit.js";
 import { resolveAgentDir, resolveDefaultAgentDir } from "openclaw/plugin-sdk/agent-runtime";
-import * as runtimeConfig from "openclaw/plugin-sdk/runtime-config-snapshot";
-const configSdk = runtimeConfig;
+import { captureRuntimeConfigAsyncReader } from "openclaw/plugin-sdk/runtime-config-snapshot";
 export function parseOmniRouteCatalogAuditArgs(argv) {
     let json = false;
     let help = false;
@@ -40,8 +39,8 @@ export const OMNIROUTE_CATALOG_AUDIT_USAGE = [
     "  -h, --help    Show this help",
 ].join("\n");
 /**
- * Standalone command implementation. A package bin can call this without needing
- * the native plugin-CLI API that is unavailable at the supported 2026.7.1 floor.
+ * Standalone command implementation, run by the package bin outside a
+ * running Gateway.
  */
 export async function runOmniRouteCatalogAuditCli(argv, options = {}) {
     const parsed = parseOmniRouteCatalogAuditArgs(argv);
@@ -49,9 +48,7 @@ export async function runOmniRouteCatalogAuditCli(argv, options = {}) {
         (options.stdout ?? process.stdout).write(`${OMNIROUTE_CATALOG_AUDIT_USAGE}\n`);
         return;
     }
-    const config = options.config ?? (configSdk.captureRuntimeConfigAsyncReader
-        ? await configSdk.captureRuntimeConfigAsyncReader()()
-        : runtimeConfig.getRuntimeConfig());
+    const config = options.config ?? await captureRuntimeConfigAsyncReader()();
     const env = options.env ?? process.env;
     const agentDir = options.agentDir ?? (parsed.agentId
         ? resolveAgentDir(config, parsed.agentId, env)

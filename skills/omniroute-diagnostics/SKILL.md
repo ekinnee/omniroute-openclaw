@@ -50,8 +50,8 @@ openclaw plugins inspect omniroute
 ```
 
 Record the plugin version, its install source (ClawHub or a local path), its
-root directory, and the OpenClaw version. The supported OpenClaw floor is
-`2026.7.1`; some behavior described below needs a newer host.
+root directory, and the OpenClaw version. Plugin `4.0.0` and later require
+OpenClaw `2026.10.10` or newer; `3.1.0` was the last release for older hosts.
 
 Set two variables for the later steps. `AGENT` is the id of the agent that had
 the problem; ask the user when it is not obvious, and do not assume `main`.
@@ -145,17 +145,12 @@ different catalog:
 openclaw models list --agent "$AGENT" --provider omniroute
 ```
 
-- `models list` accepts `--agent` only on newer hosts; the `2026.7.1` floor
-  does not have it. Check with `openclaw models list --help`. Without it, drop
-  the flag, and treat a difference between the audit and the list as
-  inconclusive unless the affected agent is the default agent.
 - A difference can also come from the environment: the audit runs in your
   shell, and the Gateway built its catalog in its own. Rule that out before
   blaming the plugin or the gateway.
-- Do not refresh discovery as part of diagnosis. On newer hosts
+- Do not refresh discovery as part of diagnosis.
   `openclaw models list --refresh` runs live provider discovery again; it is
-  not a read-only step, so ask the user first. The flag does not exist on the
-  `2026.7.1` floor.
+  not a read-only step, so ask the user first.
 
 ## 4. Read the logs for the existing failure
 

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
-const EXPECTED_COMPATIBILITY_FLOOR = "2026.7.1";
+const EXPECTED_COMPATIBILITY_FLOOR = "2026.10.10";
 const EXPECTED_PEER_RANGE = `>=${EXPECTED_COMPATIBILITY_FLOOR}-0`;
 const PLUGIN_PACKAGE_NAME = "@ekinnee/omniroute-provider";
 
@@ -274,12 +274,9 @@ async function runInstalledArtifact() {
   // Node delivers emitWarning asynchronously. Async readiness must avoid the
   // deprecated provider/auth paths on hosts that supply the replacements.
   await new Promise((resolve) => setImmediate(resolve));
-  const authSdk = await import(requireFromProject.resolve("openclaw/plugin-sdk/provider-auth"));
-  if (typeof authSdk.isProviderAuthProfileConfiguredAsync === "function") {
-    assertEqual(warnings.filter((warning) =>
-      ["DEP_PLUGIN_SDK", "DEP_SESSION_PERSISTENCE"].includes(warning.code),
-    ).length, 0, "async readiness deprecation warnings");
-  }
+  assertEqual(warnings.filter((warning) =>
+    ["DEP_PLUGIN_SDK", "DEP_SESSION_PERSISTENCE"].includes(warning.code),
+  ).length, 0, "async readiness deprecation warnings");
 
   console.log(
     JSON.stringify({

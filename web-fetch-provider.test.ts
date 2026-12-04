@@ -6,7 +6,7 @@ const authMock = vi.hoisted(() => ({
 
 vi.mock("./auth.js", () => authMock);
 
-import { createOmniRouteWebFetchProvider } from "./web-fetch-provider.js";
+import { createOmniRouteWebFetchProvider, markdownToText } from "./web-fetch-provider.js";
 
 const baseConfig = {
   models: {
@@ -163,5 +163,70 @@ describe("OmniRoute web fetch provider", () => {
     expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("Authorization")).toBe(
       "Bearer fetch-key",
     );
+  });
+});
+
+describe("markdownToText", () => {
+  // Expected values are the output of OpenClaw 2026.7.1's markdownToText, which
+  // this plugin-local version replaces.
+  it.each([
+    ["# Title\n\nSee [the docs](https://example.com/docs) and ![logo](https://example.com/logo.png) here.", "Title\n\nSee the docs and here."],
+    ["Intro\n\n```ts\nconst x = 1;\n```\n\nUse `npm test` to run.", "Intro\n\nconst x = 1;\n\nUse npm test to run."],
+    ["- first item\n* second item\n  + nested item\n1. one\n22. twenty-two", "first item\nsecond item\nnested item\none\ntwenty-two"],
+    ["Line with trailing spaces   \n\n\n\nToo    many   spaces\r\nend", "Line with trailing spaces\n\nToo many spaces\nend"],
+    ["Unclosed fence ```js\ncode without close", "Unclosed fence ```js\ncode without close"],
+    ["```inline fence```", "inline fence"],
+    ["### Deep **bold** heading\n####### not a heading", "Deep **bold** heading\n####### not a heading"],
+  ])("matches OpenClaw 2026.7.1 for %j", (markdown, text) => {
+    expect(markdownToText(markdown)).toBe(text);
+  });
+
+  it("keeps fenced and inline code verbatim", () => {
+    expect(markdownToText([
+      "Example:",
+      "",
+      "```md",
+      "![x](https://example.com/x.png)",
+      "# comment",
+      "- not a list",
+      "    indented   twice",
+      "```",
+      "",
+      "Run `see [docs](https://d.example)` now.",
+    ].join("\n"))).toBe([
+      "Example:",
+      "",
+      "![x](https://example.com/x.png)",
+      "# comment",
+      "- not a list",
+      "    indented   twice",
+      "",
+      "Run see [docs](https://d.example) now.",
+    ].join("\n"));
+  });
+
+  it("keeps a blank line before a list, as later OpenClaw releases do", () => {
+    // OpenClaw 2026.7.1 let a list marker consume the preceding blank line.
+    expect(markdownToText("Intro\n\n- item")).toBe("Intro\n\nitem");
+  });
+
+  it("drops input NUL characters without leaking held-code markers", () => {
+    expect(markdownToText("a\0b `c`")).toBe("ab c");
+    expect(markdownToText("`a ```b``` c`")).not.toContain("\0");
+  });
+
+  it.each([
+    ["[", (n: number) => "[".repeat(n)],
+    ["![", (n: number) => "![".repeat(n)],
+    ["[a](", (n: number) => "[a](".repeat(n)],
+    ["newline", (n: number) => "\n".repeat(n)],
+    ["space", (n: number) => `${" ".repeat(n)}x`],
+    ["indented newline", (n: number) => " \n".repeat(n)],
+  ])("runs in linear time on a long %s run", (_name, make) => {
+    // Quadratic scanning of 400k characters takes minutes; linear takes milliseconds.
+    const input = make(400_000);
+    const started = performance.now();
+    markdownToText(input);
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 });

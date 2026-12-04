@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getRuntimeConfig } from "openclaw/plugin-sdk/runtime-config-snapshot";
 import {
   auditOmniRouteCatalog,
   buildOmniRouteCatalogAuditReport,
@@ -12,15 +11,15 @@ import {
   runOmniRouteCatalogAuditCli,
 } from "./catalog-audit-cli.js";
 
+const readConfig = vi.hoisted(() => vi.fn());
 vi.mock("openclaw/plugin-sdk/runtime-config-snapshot", () => ({
-  getRuntimeConfig: vi.fn(),
-  captureRuntimeConfigAsyncReader: undefined,
+  captureRuntimeConfigAsyncReader: () => readConfig,
 }));
 
 describe("OmniRoute catalog audit", () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.mocked(getRuntimeConfig).mockReset();
+    readConfig.mockReset();
     vi.unstubAllEnvs();
   });
 
@@ -208,7 +207,7 @@ describe("OmniRoute catalog audit", () => {
     });
 
     expect(JSON.parse(writes.join(""))).toEqual(report);
-    expect(getRuntimeConfig).not.toHaveBeenCalled();
+    expect(readConfig).not.toHaveBeenCalled();
   });
 
   it("does not read configuration or audit for help or invalid arguments", async () => {
@@ -220,25 +219,27 @@ describe("OmniRoute catalog audit", () => {
     await expect(runOmniRouteCatalogAuditCli(["--unknown"], options)).rejects.toThrow(
       "Unknown catalog audit option",
     );
-    expect(getRuntimeConfig).not.toHaveBeenCalled();
+    expect(readConfig).not.toHaveBeenCalled();
     expect(loadAudit).not.toHaveBeenCalled();
   });
 
   it.each([undefined, "research"])("forwards SDK config and the selected agent (%s)", async (agent) => {
+    // OpenClaw selects a default only when one agent is configured; with
+    // several, the caller must pass --agent.
     const config = {
-      agents: { list: [
-        { id: "primary", default: true, agentDir: "/tmp/audit-primary" },
-        { id: "research", agentDir: "/tmp/audit-research" },
-      ] },
+      agents: { ownership: "explicit", entries: {
+        primary: { agentDir: "/tmp/audit-primary" },
+        ...(agent ? { research: { agentDir: "/tmp/audit-research" } } : {}),
+      } },
     };
-    vi.mocked(getRuntimeConfig).mockReturnValue(config);
+    readConfig.mockResolvedValue(config);
     const env = { OMNIROUTE_API_KEY: "fixture-key" };
     const report = buildOmniRouteCatalogAuditReport({ baseUrl: "https://fixture.example/v1", payload: { data: [] } });
     const loadAudit = vi.fn(async () => report);
     await runOmniRouteCatalogAuditCli(agent ? ["--agent", agent] : [], {
       env, loadAudit, stdout: { write: () => {} },
     });
-    expect(getRuntimeConfig).toHaveBeenCalledExactlyOnceWith();
+    expect(readConfig).toHaveBeenCalledExactlyOnceWith();
     expect(loadAudit).toHaveBeenCalledExactlyOnceWith({
       config, env, agentDir: agent ? "/tmp/audit-research" : "/tmp/audit-primary",
     });
@@ -246,7 +247,7 @@ describe("OmniRoute catalog audit", () => {
 
   it("propagates a config reader error without starting an audit", async () => {
     const error = new Error("fixture config failure");
-    vi.mocked(getRuntimeConfig).mockImplementation(() => { throw error; });
+    readConfig.mockRejectedValue(error);
     const loadAudit = vi.fn();
     await expect(runOmniRouteCatalogAuditCli([], { loadAudit })).rejects.toBe(error);
     expect(loadAudit).not.toHaveBeenCalled();

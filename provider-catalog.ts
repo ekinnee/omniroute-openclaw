@@ -744,8 +744,8 @@ export async function buildOmniRouteCatalog(
     const provider = await buildLiveOmniRouteProvider(ctx);
     return provider ? { provider } : null;
   } catch {
-    // New hosts retain/retry unavailable discovery. Older hosts safely read the
-    // empty providers projection without receiving a newly rejecting hook.
+    // OpenClaw retains and retries an unavailable discovery outcome; the empty
+    // providers projection publishes no fabricated provider.
     const failed = {
       providers: {},
       outcomes: [{ provider: OMNIROUTE_PROVIDER_ID, status: "unavailable" as const }],

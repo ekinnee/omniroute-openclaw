@@ -28,7 +28,6 @@ function requireEmbeddingModel(model: string): string {
   if (!normalized) {
     throw new Error(
       "OmniRoute embeddings require an explicit embedding model: set memory.search.model " +
-        "(agents.defaults.memorySearch.model on older OpenClaw releases, including 2026.7.1) " +
         "to a model advertised by OmniRoute's /v1/models endpoint.",
     );
   }
@@ -49,7 +48,7 @@ function readBaseUrl(options: EmbeddingProviderCreateOptions): string {
 function readRemoteApiKey(options: EmbeddingProviderCreateOptions): string | undefined {
   return normalizeResolvedSecretInputString({
     value: options.remote?.apiKey,
-    path: "memory.search.remote.apiKey (agents.defaults.memorySearch.remote.apiKey on older OpenClaw releases)",
+    path: "memory.search.remote.apiKey",
   });
 }
 
@@ -155,9 +154,7 @@ async function requestEmbeddings(
   const remoteApiKey = readRemoteApiKey(options);
   if (!remoteApiKey && !sharesProviderOrigin) {
     throw new Error(
-      "OmniRoute embeddings require their own apiKey for a different origin: set " +
-        "memory.search.remote.apiKey (agents.defaults.memorySearch.remote.apiKey on older " +
-        "OpenClaw releases, including 2026.7.1)",
+      "OmniRoute embeddings require their own apiKey for a different origin: set memory.search.remote.apiKey",
     );
   }
   const apiKey = remoteApiKey ?? (await resolveOmniRouteApiKey({

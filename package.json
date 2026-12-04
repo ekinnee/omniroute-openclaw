@@ -33,19 +33,19 @@
     "LICENSE"
   ],
   "peerDependencies": {
-    "openclaw": ">=2026.7.1-0"
+    "openclaw": ">=2026.10.10-0"
   },
   "openclaw": {
     "extensions": [
       "./dist/index.js"
     ],
     "compat": {
-      "pluginApi": ">=2026.7.1-0",
-      "minGatewayVersion": "2026.7.1"
+      "pluginApi": ">=2026.10.10-0",
+      "minGatewayVersion": "2026.10.10"
     },
     "build": {
-      "openclawVersion": "2026.7.1",
-      "pluginSdkVersion": "2026.7.1"
+      "openclawVersion": "2026.10.10",
+      "pluginSdkVersion": "2026.10.10"
     }
   },
   "devDependencies": {
