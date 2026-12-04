@@ -11,6 +11,20 @@ type DispatcherPolicy = {
     proxyUrl: string;
     proxyTls?: Record<string, unknown>;
 };
+/**
+ * Scope provider-wide request settings to a capability-specific endpoint.
+ * Only an endpoint on the provider's origin inherits provider credentials,
+ * headers, auth, and target TLS; another origin keeps proxy and
+ * private-network policy only.
+ */
+export declare function scopeOmniRouteRequestToOrigin(params: {
+    baseUrl: string;
+    providerBaseUrl: string;
+    request?: unknown;
+}): {
+    sharesProviderOrigin: boolean;
+    request?: unknown;
+};
 export declare function resolveOmniRouteHttpRequestConfig(params: {
     baseUrl: string;
     defaultBaseUrl: string;

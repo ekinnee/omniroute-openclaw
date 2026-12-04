@@ -69,6 +69,8 @@ describe("OmniRoute web search provider", () => {
       tools: { web: { search: { apiKey: "search-key" } } },
     };
 
+    expect(provider.envVars).toEqual(["OMNIROUTE_API_KEY"]);
+
     expect(provider.authProviderId).toBe("omniroute");
     expect(provider.getConfiguredCredentialValue?.(sharedConfig as never)).toBe("shared-key");
     expect(provider.getConfiguredCredentialValue?.(explicitSearchConfig as never)).toBeUndefined();

@@ -122,6 +122,72 @@ describe("OmniRoute speech provider", () => {
     expect(new Headers(requestInit.headers).get("Authorization")).toBe("Bearer speech-key");
   });
 
+  const WAV_BYTES = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45]);
+  const scopedProviderConfig = {
+    models: {
+      providers: {
+        omniroute: {
+          apiKey: "shared-key",
+          baseUrl: "https://gateway.example/v1",
+          request: {
+            headers: { "X-Provider-Header": "provider-value" },
+            auth: { mode: "header", headerName: "X-Provider-Auth", value: "provider-secret" },
+          },
+        },
+      },
+    },
+  };
+
+  it.each([
+    "https://speech.example/v1",
+    "https://gateway.example:8443/v1",
+    "http://gateway.example/v1",
+  ])("rejects a different-origin speech URL without a speech key: %s", async (baseUrl) => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const { buildOmniRouteSpeechProvider } = await import("./speech-provider.js");
+
+    await expect(
+      buildOmniRouteSpeechProvider().synthesize({
+        ...speechRequest({ baseUrl, responseFormat: "wav" }),
+        cfg: scopedProviderConfig as never,
+      }),
+    ).rejects.toThrow(/requires messages\.tts\.providers\.omniroute\.apiKey for a different origin/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends only the speech key to a different-origin speech URL", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(response(WAV_BYTES, "audio/wav"));
+    const { buildOmniRouteSpeechProvider } = await import("./speech-provider.js");
+
+    await buildOmniRouteSpeechProvider().synthesize({
+      ...speechRequest({ apiKey: "speech-key", baseUrl: "https://speech.example/v1", responseFormat: "wav" }),
+      cfg: scopedProviderConfig as never,
+    });
+
+    const headers = new Headers((fetchMock.mock.calls[0]?.[1] as RequestInit).headers);
+    expect(headers.get("Authorization")).toBe("Bearer speech-key");
+    expect(headers.get("X-Provider-Header")).toBeNull();
+    expect(headers.get("X-Provider-Auth")).toBeNull();
+  });
+
+  it("inherits provider credentials for a same-origin speech URL", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(response(WAV_BYTES, "audio/wav"));
+    const { buildOmniRouteSpeechProvider } = await import("./speech-provider.js");
+
+    await buildOmniRouteSpeechProvider().synthesize({
+      ...speechRequest({ baseUrl: "https://gateway.example:443/speech/v1", responseFormat: "wav" }),
+      cfg: scopedProviderConfig as never,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://gateway.example/speech/v1/audio/speech",
+      expect.objectContaining({ method: "POST" }),
+    );
+    const headers = new Headers((fetchMock.mock.calls[0]?.[1] as RequestInit).headers);
+    expect(headers.get("X-Provider-Header")).toBe("provider-value");
+    expect(headers.get("X-Provider-Auth")).toBe("provider-secret");
+  });
+
   it.each([
     ["voice", "not-a-voice", /does not support voice/],
     ["response format", "flac", /does not support response format/],

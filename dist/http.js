@@ -100,6 +100,32 @@ function applyRequestAuth(headers, request) {
         }
     }
 }
+/**
+ * Scope provider-wide request settings to a capability-specific endpoint.
+ * Only an endpoint on the provider's origin inherits provider credentials,
+ * headers, auth, and target TLS; another origin keeps proxy and
+ * private-network policy only.
+ */
+export function scopeOmniRouteRequestToOrigin(params) {
+    const targetUrl = URL.parse(params.baseUrl);
+    if (targetUrl?.protocol !== "http:" && targetUrl?.protocol !== "https:") {
+        throw new Error("Invalid URL: must be http or https");
+    }
+    const providerUrl = URL.parse(params.providerBaseUrl);
+    const sharesProviderOrigin = providerUrl?.protocol === targetUrl.protocol &&
+        providerUrl.origin === targetUrl.origin;
+    if (sharesProviderOrigin) {
+        return { sharesProviderOrigin, request: params.request };
+    }
+    const request = readRequest(params.request);
+    return {
+        sharesProviderOrigin,
+        request: {
+            allowPrivateNetwork: request?.allowPrivateNetwork,
+            proxy: request?.proxy,
+        },
+    };
+}
 export function resolveOmniRouteHttpRequestConfig(params) {
     const baseUrl = normalizeBaseUrl(params.baseUrl, params.defaultBaseUrl);
     const request = readRequest(params.request);

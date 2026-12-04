@@ -2,7 +2,7 @@ import { normalizeResolvedSecretInputString } from "openclaw/plugin-sdk/secret-i
 import { OMNIROUTE_DEFAULT_BASE_URL, OMNIROUTE_PROVIDER_ID, } from "./models.js";
 import { resolveOmniRouteApiKey } from "./auth.js";
 import { resolveOmniRouteBaseUrl } from "./base-url.js";
-import { assertOmniRouteOk, OMNIROUTE_JSON_READ_OPTIONS, postOmniRouteJson, readOmniRouteJson, resolveOmniRouteHttpRequestConfig, } from "./http.js";
+import { assertOmniRouteOk, OMNIROUTE_JSON_READ_OPTIONS, postOmniRouteJson, readOmniRouteJson, resolveOmniRouteHttpRequestConfig, scopeOmniRouteRequestToOrigin, } from "./http.js";
 function requireEmbeddingModel(model) {
     const normalized = model.trim();
     if (!normalized) {
@@ -105,13 +105,11 @@ function parseEmbeddingVectors(payload, expectedCount) {
 }
 async function requestEmbeddings(options, inputs, callOptions) {
     const baseUrl = readBaseUrl(options);
-    const embeddingUrl = URL.parse(baseUrl);
-    if (embeddingUrl?.protocol !== "http:" && embeddingUrl?.protocol !== "https:") {
-        throw new Error("Invalid URL: must be http or https");
-    }
-    const providerUrl = URL.parse(resolveOmniRouteBaseUrl({ config: options.config }));
-    const sharesProviderOrigin = providerUrl?.protocol === embeddingUrl.protocol &&
-        providerUrl.origin === embeddingUrl.origin;
+    const { sharesProviderOrigin, request: scopedRequest } = scopeOmniRouteRequestToOrigin({
+        baseUrl,
+        providerBaseUrl: resolveOmniRouteBaseUrl({ config: options.config }),
+        request: readProviderConfig(options)?.request,
+    });
     const remoteApiKey = readRemoteApiKey(options);
     if (!remoteApiKey && !sharesProviderOrigin) {
         throw new Error("OmniRoute embeddings require memorySearch.remote.apiKey for a different origin");
@@ -123,15 +121,10 @@ async function requestEmbeddings(options, inputs, callOptions) {
     if (!apiKey) {
         throw new Error("OmniRoute API key missing");
     }
-    const providerRequest = readProviderConfig(options)?.request;
     const http = resolveOmniRouteHttpRequestConfig({
         baseUrl,
         defaultBaseUrl: OMNIROUTE_DEFAULT_BASE_URL,
-        // Keep the proxy and private-network policy for a different configured origin.
-        request: sharesProviderOrigin ? providerRequest : {
-            allowPrivateNetwork: providerRequest?.allowPrivateNetwork,
-            proxy: providerRequest?.proxy,
-        },
+        request: scopedRequest,
         defaultHeaders: {
             Accept: "application/json",
             Authorization: `Bearer ${apiKey}`,

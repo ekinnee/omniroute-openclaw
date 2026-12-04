@@ -13,6 +13,7 @@ import {
   postOmniRouteJson,
   readOmniRouteJson,
   resolveOmniRouteHttpRequestConfig,
+  scopeOmniRouteRequestToOrigin,
 } from "./http.js";
 
 type EmbeddingProviderAdapter = Parameters<OpenClawPluginApi["registerEmbeddingProvider"]>[0];
@@ -143,13 +144,11 @@ async function requestEmbeddings(
   callOptions?: EmbeddingCallOptions,
 ): Promise<number[][]> {
   const baseUrl = readBaseUrl(options);
-  const embeddingUrl = URL.parse(baseUrl);
-  if (embeddingUrl?.protocol !== "http:" && embeddingUrl?.protocol !== "https:") {
-    throw new Error("Invalid URL: must be http or https");
-  }
-  const providerUrl = URL.parse(resolveOmniRouteBaseUrl({ config: options.config }));
-  const sharesProviderOrigin = providerUrl?.protocol === embeddingUrl.protocol &&
-    providerUrl.origin === embeddingUrl.origin;
+  const { sharesProviderOrigin, request: scopedRequest } = scopeOmniRouteRequestToOrigin({
+    baseUrl,
+    providerBaseUrl: resolveOmniRouteBaseUrl({ config: options.config }),
+    request: readProviderConfig(options)?.request,
+  });
 
   const remoteApiKey = readRemoteApiKey(options);
   if (!remoteApiKey && !sharesProviderOrigin) {
@@ -163,15 +162,10 @@ async function requestEmbeddings(
     throw new Error("OmniRoute API key missing");
   }
 
-  const providerRequest = readProviderConfig(options)?.request;
   const http = resolveOmniRouteHttpRequestConfig({
     baseUrl,
     defaultBaseUrl: OMNIROUTE_DEFAULT_BASE_URL,
-    // Keep the proxy and private-network policy for a different configured origin.
-    request: sharesProviderOrigin ? providerRequest : {
-      allowPrivateNetwork: providerRequest?.allowPrivateNetwork,
-      proxy: providerRequest?.proxy,
-    },
+    request: scopedRequest,
     defaultHeaders: {
       Accept: "application/json",
       Authorization: `Bearer ${apiKey}`,
