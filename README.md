@@ -93,7 +93,7 @@ The empty `models` array is intentional: OpenClaw requires it for an authored cu
 
 For plugin-owned discovery, catalog audit, same-origin embeddings, image/video/music generation, same-origin speech, batch transcription, and search requests, target TLS overrides in `models.providers.omniroute.request.tls` cannot be combined with `request.proxy.mode: "explicit-proxy"`. The plugin rejects this combination before making the request because the guarded SDK transport cannot represent independent target TLS settings for an explicit proxy. Direct and `env-proxy` transport retain support for target TLS overrides. This does not change the compatibility floor or OpenClaw-owned chat transport.
 
-With an explicit proxy, OpenClaw applies `request.proxy.tls` to the connection to the destination, not to the proxy, even though its config help describes the setting as proxy TLS. The plugin therefore treats it as target TLS: an embedding or speech endpoint on a different origin from the gateway does not receive it. A redirect to another origin keeps proxy routing but drops client TLS settings (`request.tls`, and explicit-proxy `request.proxy.tls`), as OpenClaw already drops credential headers.
+With an explicit proxy, OpenClaw applies `request.proxy.tls` to the connection to the destination, not to the proxy, even though its config help describes the setting as proxy TLS. The plugin therefore treats it as target TLS: an embedding or speech endpoint on a different origin from the gateway does not receive it.
 
 ### Catalog Metadata Audit
 

@@ -78,41 +78,6 @@ function readDispatcherPolicy(request) {
     }
     return targetTls ? { mode: "direct", connect: targetTls } : undefined;
 }
-/**
- * Keep routing but drop client TLS for a connection to another origin.
- * For an explicit proxy, OpenClaw applies `proxyTls` to the destination
- * connection, so it is target TLS and is dropped too.
- */
-function withoutTargetTls(policy) {
-    if (policy.mode === "direct") {
-        return { mode: "direct" };
-    }
-    if (policy.mode === "env-proxy") {
-        return { mode: "env-proxy", ...(policy.proxyTls ? { proxyTls: policy.proxyTls } : {}) };
-    }
-    return { mode: "explicit-proxy", proxyUrl: policy.proxyUrl };
-}
-/**
- * Add a per-hop dispatcher so a redirect to another origin does not reuse the
- * request's TLS settings. OpenClaw strips sensitive headers on such a redirect
- * but otherwise keeps the dispatcher policy. The hook returns an explicit
- * policy for every hop, because the guard falls back to `dispatcherPolicy`
- * when it returns nothing. Hosts from the 2026.7.1 floor honor this option,
- * though the floor's public type omits it.
- */
-export function withRedirectScopedDispatcher(options) {
-    const policy = options.dispatcherPolicy;
-    if (!policy) {
-        return options;
-    }
-    const origin = new URL(options.url).origin;
-    const crossOriginPolicy = withoutTargetTls(policy);
-    const scoped = {
-        ...options,
-        resolveDispatcherPolicy: (url) => (url.origin === origin ? policy : crossOriginPolicy),
-    };
-    return scoped;
-}
 function applyRequestAuth(headers, request) {
     const auth = request?.auth;
     if (!auth || typeof auth !== "object" || Array.isArray(auth)) {
@@ -190,7 +155,7 @@ export async function postOmniRouteJson(params) {
     if (!headers.has("Content-Type")) {
         headers.set("Content-Type", "application/json");
     }
-    const { response, release } = await fetchWithSsrFGuard(withRedirectScopedDispatcher({
+    const { response, release } = await fetchWithSsrFGuard({
         url: params.url,
         init: {
             method: "POST",
@@ -202,11 +167,11 @@ export async function postOmniRouteJson(params) {
         policy: params.ssrfPolicy,
         dispatcherPolicy: params.dispatcherPolicy,
         auditContext: "omniroute.provider",
-    }));
+    });
     return { response, release };
 }
 export async function getOmniRouteJson(params) {
-    const { response, release } = await fetchWithSsrFGuard(withRedirectScopedDispatcher({
+    const { response, release } = await fetchWithSsrFGuard({
         url: params.url,
         init: {
             method: "GET",
@@ -217,7 +182,7 @@ export async function getOmniRouteJson(params) {
         policy: params.ssrfPolicy,
         dispatcherPolicy: params.dispatcherPolicy,
         auditContext: "omniroute.catalog",
-    }));
+    });
     return { response, release };
 }
 const MEBIBYTE = 1024 * 1024;

@@ -12,10 +12,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Speech readiness applies the same origin rule as synthesis. A speech
   `baseUrl` on a different origin with only the shared OmniRoute key no longer
   reports ready, so OpenClaw does not select a provider that would fail.
-- A redirect to another origin no longer reuses client TLS settings. Requests
-  keep proxy routing but drop `request.tls` and explicit-proxy
-  `request.proxy.tls` for that hop, as OpenClaw already drops credential
-  headers.
 - An embedding or speech endpoint on a different origin no longer receives
   explicit-proxy `request.proxy.tls`, which OpenClaw applies to the destination
   connection.
