@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- A redirect to another origin no longer receives the request's target TLS
+  settings, such as a private CA or client certificate from `request.tls` or
+  an explicit proxy's `request.proxy.tls`. Same-origin redirects keep them, and
+  proxy routing is unchanged. This uses OpenClaw's public per-hop
+  `resolveDispatcherPolicy`, which the `2026.10.10` floor provides.
+
 ### Changed
 
 - **Breaking:** the minimum OpenClaw version is now `2026.10.10`, with peer and
