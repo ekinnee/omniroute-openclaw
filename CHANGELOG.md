@@ -7,6 +7,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- Usage authentication awaits OpenClaw's
+  `resolveApiKeyCandidatesFromConfigAndStore` instead of the deprecated
+  synchronous `resolveApiKeyFromConfigAndStore`, which made OpenClaw log a
+  deprecation warning against the plugin. It returns the same first key and also
+  resolves SecretRef-backed auth profiles. The replacement is available on the
+  `2026.10.10` floor.
+
 ## [4.0.0] - 2026-12-04
 
 ### Fixed

@@ -166,12 +166,16 @@ export async function fetchOmniRouteUsage(
   };
 }
 
-export function resolveOmniRouteUsageAuth(
+export async function resolveOmniRouteUsageAuth(
   ctx: ProviderResolveUsageAuthContext,
-): { token: string } | null {
-  const apiKey = ctx.resolveApiKeyFromConfigAndStore({
+): Promise<{ token: string } | null> {
+  // OpenClaw deprecates the synchronous resolveApiKeyFromConfigAndStore. The
+  // candidate list keeps its order, so the first entry is the same key, and it
+  // also resolves SecretRef-backed auth profiles.
+  const candidates = await ctx.resolveApiKeyCandidatesFromConfigAndStore?.({
     providerIds: [OMNIROUTE_PROVIDER_ID],
     envDirect: [ctx.env[OMNIROUTE_API_KEY_ENV_VAR]],
   });
+  const apiKey = candidates?.[0];
   return apiKey ? { token: apiKey } : null;
 }
