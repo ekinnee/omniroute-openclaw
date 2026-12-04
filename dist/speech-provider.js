@@ -1,6 +1,6 @@
 import { normalizeResolvedSecretInputString } from "openclaw/plugin-sdk/secret-input-runtime";
 import { isOmniRouteConfigured, isOmniRouteConfiguredAsync, resolveOmniRouteApiKey } from "./auth.js";
-import { assertOmniRouteOk, OMNIROUTE_JSON_READ_OPTIONS, postOmniRouteJson, readOmniRouteBytes, resolveOmniRouteHttpRequestConfig, } from "./http.js";
+import { assertOmniRouteOk, OMNIROUTE_JSON_READ_OPTIONS, postOmniRouteJson, readOmniRouteBytes, resolveOmniRouteHttpRequestConfig, scopeOmniRouteRequestToOrigin, } from "./http.js";
 import { resolveOmniRouteBaseUrl } from "./base-url.js";
 import { OMNIROUTE_DEFAULT_BASE_URL, OMNIROUTE_LABEL, OMNIROUTE_PROVIDER_ID, } from "./models.js";
 const DEFAULT_SPEECH_TIMEOUT_MS = 120_000;
@@ -152,7 +152,19 @@ export function buildOmniRouteSpeechProvider() {
                 throw new Error("OmniRoute speech requires non-empty text");
             }
             const configuredSpeech = normalizeSpeechProviderConfig(req.providerConfig);
+            const baseUrl = resolveOmniRouteBaseUrl({
+                config: req.cfg,
+                overrideBaseUrl: configuredSpeech.baseUrl,
+            });
+            const { sharesProviderOrigin, request: scopedRequest } = scopeOmniRouteRequestToOrigin({
+                baseUrl,
+                providerBaseUrl: resolveOmniRouteBaseUrl({ config: req.cfg }),
+                request: req.cfg.models?.providers?.[OMNIROUTE_PROVIDER_ID]?.request,
+            });
             const configuredApiKey = readString(configuredSpeech.apiKey);
+            if (!configuredApiKey && !sharesProviderOrigin) {
+                throw new Error("OmniRoute speech requires messages.tts.providers.omniroute.apiKey for a different origin");
+            }
             const apiKey = configuredApiKey ?? await resolveOmniRouteApiKey({ cfg: req.cfg });
             if (!apiKey) {
                 throw new Error("OmniRoute API key missing");
@@ -160,14 +172,10 @@ export function buildOmniRouteSpeechProvider() {
             const model = requireSpeechModel(req);
             const voice = resolveSpeechVoice(req);
             const responseFormat = resolveSpeechResponseFormat(req);
-            const providerConfig = req.cfg.models?.providers?.[OMNIROUTE_PROVIDER_ID];
             const http = resolveOmniRouteHttpRequestConfig({
-                baseUrl: resolveOmniRouteBaseUrl({
-                    config: req.cfg,
-                    overrideBaseUrl: configuredSpeech.baseUrl,
-                }),
+                baseUrl,
                 defaultBaseUrl: OMNIROUTE_DEFAULT_BASE_URL,
-                request: providerConfig?.request,
+                request: scopedRequest,
                 defaultHeaders: {
                     Accept: "audio/mpeg, audio/ogg, audio/wav",
                     Authorization: `Bearer ${apiKey}`,
