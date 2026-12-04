@@ -2,8 +2,8 @@
 
 Registers [OmniRoute](https://github.com/diegosouzapw/OmniRoute) — a multi-provider model routing proxy — as a first-class text inference, embedding, image generation, video generation, music generation, speech, batch audio transcription, web fetch, and web search provider in [OpenClaw](https://github.com/openclaw/openclaw). Install the plugin from [ClawHub](https://clawhub.ai/ekinnee/plugins/omniroute-provider). Routes through models from 236+ providers with automatic fallback, live model discovery, and OpenAI-compatible transport.
 
-Current release: `3.0.0`. See the [changelog](CHANGELOG.md) for version history
-and the [GitHub Release](https://github.com/ekinnee/omniroute-openclaw/releases/tag/v3.0.0)
+Current release: `3.1.0`. See the [changelog](CHANGELOG.md) for version history
+and the [GitHub Release](https://github.com/ekinnee/omniroute-openclaw/releases/tag/v3.1.0)
 for the compatibility contract and verification record.
 
 The supported OpenClaw floor remains `2026.7.1`. On hosts that expose the async
@@ -134,9 +134,9 @@ migrates an older configuration.
 
 The plugin does not default embeddings to `auto`. Embedding model and dimensionality are part of the vector index identity, so changing either can invalidate an existing index or make queries fail.
 
-A `remote.baseUrl` on the same origin as the effective OmniRoute gateway can use the provider credential. If the scheme, hostname, or effective port differs, set a dedicated `remote.apiKey` (`memory.search.remote.apiKey`, or `agents.defaults.memorySearch.remote.apiKey` on older releases). The alternate endpoint receives only that key and any embedding-specific `remote.headers`. Since 3.0.0 it no longer inherits provider-wide authentication, headers, or target TLS settings such as a private CA or client certificate, so an endpoint that needs those can fail even with its own key. The configured proxy routing and private-network policy still apply.
+A `remote.baseUrl` on the same origin as the effective OmniRoute gateway can use the provider credential. If the scheme, hostname, or effective port differs, set a dedicated `remote.apiKey` (`memory.search.remote.apiKey`, or `agents.defaults.memorySearch.remote.apiKey` on older releases). The alternate endpoint receives only that key and any embedding-specific `remote.headers`. It does not receive provider-wide authentication, headers, or target TLS settings such as a private CA or client certificate, so an endpoint that needs those can fail even with its own key. These stopped being sent in 3.0.0, and an explicit proxy's `request.proxy.tls` in 3.1.0. The configured proxy routing and private-network policy still apply.
 
-OpenClaw merges per-agent memory-search settings field by field. A per-agent override that changes only `remote.baseUrl` keeps the default `remote.apiKey` and `remote.headers`, and the plugin cannot tell an inherited key from one set for that endpoint. When an agent points embeddings at a different origin, set its own `remote.apiKey` and `remote.headers` in the same override.
+OpenClaw merges per-agent memory-search settings field by field. A per-agent override that changes only `remote.baseUrl` keeps the default `remote.apiKey` and `remote.headers`, and the plugin cannot tell an inherited key from one set for that endpoint. When an agent points embeddings at a different origin, set its own `remote.apiKey` and `remote.headers` in the same override. Use an empty map (`remote.headers: {}`) when that endpoint needs no headers; leaving `remote.headers` out keeps the default headers.
 
 ### Image Generation
 

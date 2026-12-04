@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-04
+
 ### Added
 
 - Bundle an `omniroute-diagnostics` agent skill. It walks an OpenClaw agent
@@ -16,30 +18,34 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   drafting a sanitized bug report for the user to review. It is read-only by
   default, and bundled filters keep raw auth status and log message text out
   of the conversation. OpenClaw loads it
-  from the plugin's `skills` manifest entry, available on the `2026.7.1` floor.
+  from the plugin's `skills` manifest entry, available on the `2026.7.1` floor
+  ([PR #111](https://github.com/ekinnee/omniroute-openclaw/pull/111)).
 
 ### Fixed
 
 - Speech readiness applies the same origin rule as synthesis. A speech
   `baseUrl` on a different origin with only the shared OmniRoute key no longer
-  reports ready, so OpenClaw does not select a provider that would fail.
+  reports ready, so OpenClaw does not select a provider that would fail
+  ([PR #112](https://github.com/ekinnee/omniroute-openclaw/pull/112)).
 - An embedding or speech endpoint on a different origin no longer receives
   explicit-proxy `request.proxy.tls`, which OpenClaw applies to the destination
-  connection.
+  connection ([PR #112](https://github.com/ekinnee/omniroute-openclaw/pull/112)).
 - The different-origin key errors name the configuration path for current
   OpenClaw (`memory.search.remote.apiKey`, `tts.providers.omniroute.apiKey`)
-  and for older releases, including `2026.7.1`.
+  and for older releases, including `2026.7.1`
+  ([PR #112](https://github.com/ekinnee/omniroute-openclaw/pull/112)).
 - The missing-model errors for embeddings and speech, and the unresolved
   SecretRef messages for their keys, name the current configuration paths
   (`memory.search.model`, `tts.providers.omniroute.model`) as well as the
-  older ones.
+  older ones ([PR #113](https://github.com/ekinnee/omniroute-openclaw/pull/113)).
 
 ### Changed
 
 - Document current and older OpenClaw configuration paths for embeddings and
   speech, that different-origin endpoints no longer receive provider headers,
   authentication, or target TLS, and that OpenClaw's per-agent and persona
-  merges carry a default key to an override that changes only the URL.
+  merges carry a default key to an override that changes only the URL
+  ([PR #112](https://github.com/ekinnee/omniroute-openclaw/pull/112)).
 
 ## [3.0.0] - 2026-12-04
 
@@ -363,7 +369,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added environment and onboarding-based API-key configuration.
 - Added custom gateway configuration and the initial `omniroute/auto` model.
 
-[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.3.2...v2.4.0
