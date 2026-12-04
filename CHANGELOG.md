@@ -16,6 +16,25 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   drafting a sanitized bug report for the user to review. OpenClaw loads it
   from the plugin's `skills` manifest entry, available on the `2026.7.1` floor.
 
+### Fixed
+
+- Speech readiness applies the same origin rule as synthesis. A speech
+  `baseUrl` on a different origin with only the shared OmniRoute key no longer
+  reports ready, so OpenClaw does not select a provider that would fail.
+- An embedding or speech endpoint on a different origin no longer receives
+  explicit-proxy `request.proxy.tls`, which OpenClaw applies to the destination
+  connection.
+- The different-origin key errors name the configuration path for current
+  OpenClaw (`memory.search.remote.apiKey`, `tts.providers.omniroute.apiKey`)
+  and for older releases, including `2026.7.1`.
+
+### Changed
+
+- Document current and older OpenClaw configuration paths for embeddings and
+  speech, that different-origin endpoints no longer receive provider headers,
+  authentication, or target TLS, and that OpenClaw's per-agent and persona
+  merges carry a default key to an override that changes only the URL.
+
 ## [3.0.0] - 2026-12-04
 
 ### Fixed

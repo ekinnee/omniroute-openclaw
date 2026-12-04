@@ -143,7 +143,7 @@ function applyRequestAuth(headers: Headers, request: ProviderRequest | undefined
 /**
  * Scope provider-wide request settings to a capability-specific endpoint.
  * Only an endpoint on the provider's origin inherits provider credentials,
- * headers, auth, and target TLS; another origin keeps proxy and
+ * headers, auth, and target TLS; another origin keeps proxy routing and
  * private-network policy only.
  */
 export function scopeOmniRouteRequestToOrigin(params: {
@@ -162,11 +162,18 @@ export function scopeOmniRouteRequestToOrigin(params: {
     return { sharesProviderOrigin, request: params.request };
   }
   const request = readRequest(params.request);
+  let proxy = request?.proxy;
+  if (proxy?.mode === "explicit-proxy") {
+    // OpenClaw applies an explicit proxy's TLS settings to the destination,
+    // so they belong to the provider origin like `request.tls`.
+    const { tls: _targetTls, ...routing } = proxy;
+    proxy = routing;
+  }
   return {
     sharesProviderOrigin,
     request: {
       allowPrivateNetwork: request?.allowPrivateNetwork,
-      proxy: request?.proxy,
+      proxy,
     },
   };
 }

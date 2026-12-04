@@ -151,7 +151,9 @@ describe("OmniRoute speech provider", () => {
         ...speechRequest({ baseUrl, responseFormat: "wav" }),
         cfg: scopedProviderConfig as never,
       }),
-    ).rejects.toThrow(/requires messages\.tts\.providers\.omniroute\.apiKey for a different origin/);
+    ).rejects.toThrow(
+      /own apiKey for a different origin: set tts\.providers\.omniroute\.apiKey \(messages\.tts\.providers\.omniroute\.apiKey/,
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -223,6 +225,27 @@ describe("OmniRoute speech provider", () => {
       providerConfig: { model: "provider/tts-model" },
       timeoutMs: 10_000,
     })).toBe(true);
+  });
+
+  it.each([
+    ["a same-origin URL with the shared key", { baseUrl: "https://gateway.example:443/speech/v1" }, true],
+    ["a different-origin URL with only the shared key", { baseUrl: "https://speech.example/v1" }, false],
+    ["a different-origin URL with a dedicated speech key", {
+      baseUrl: "https://speech.example/v1",
+      apiKey: "speech-key",
+    }, true],
+    ["an invalid URL with only the shared key", { baseUrl: "ftp://speech.example/v1" }, false],
+  ])("applies synthesis's origin rule to readiness for %s", async (_label, speechConfig, ready) => {
+    const { buildOmniRouteSpeechProvider } = await import("./speech-provider.js");
+    const provider = buildOmniRouteSpeechProvider();
+    const params = {
+      cfg: scopedProviderConfig as never,
+      providerConfig: { model: "provider/tts-model", ...speechConfig },
+      timeoutMs: 10_000,
+    };
+
+    expect(provider.isConfigured(params)).toBe(ready);
+    expect(await provider.isConfiguredAsync?.(params)).toBe(ready);
   });
 
   it("rejects bytes that do not match the requested audio format", async () => {
