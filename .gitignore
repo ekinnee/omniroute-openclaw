@@ -1,3 +1,5 @@
 node_modules/
 reports/
 *.tgz
+# Local OpenClaw state and tool caches created when tools run in the checkout.
+.openclaw/
