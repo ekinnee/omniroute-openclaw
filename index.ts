@@ -7,7 +7,6 @@ import {
 import { applyOmniRouteConfig } from "./onboard.js";
 import {
   OMNIROUTE_API_KEY_ENV_VAR,
-  OMNIROUTE_BASE_URL_ENV_VAR,
   OMNIROUTE_LABEL,
   OMNIROUTE_PROVIDER_ID,
 } from "./models.js";
@@ -39,7 +38,9 @@ const plugin: OpenClawPluginDefinition = definePluginEntry({
       id: OMNIROUTE_PROVIDER_ID,
       label: OMNIROUTE_LABEL,
       docsPath: "/providers/omniroute",
-      envVars: [OMNIROUTE_API_KEY_ENV_VAR, OMNIROUTE_BASE_URL_ENV_VAR],
+      // OpenClaw treats provider envVars as credential candidates. The base URL
+      // remains supported through shared resolution, but is not a credential.
+      envVars: [OMNIROUTE_API_KEY_ENV_VAR],
       auth: [
         createProviderApiKeyAuthMethod({
           providerId: OMNIROUTE_PROVIDER_ID,

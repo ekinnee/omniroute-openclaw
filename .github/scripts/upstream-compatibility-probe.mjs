@@ -85,8 +85,10 @@ function assertPluginManifest(packageRoot) {
     fail("manifest setup does not declare the omniroute provider");
   }
   assertArrayIncludes(setupProvider.authMethods, "api-key", "manifest auth methods");
-  for (const envVar of ["OMNIROUTE_API_KEY", "OMNIROUTE_BASE_URL"]) {
-    assertArrayIncludes(setupProvider.envVars, envVar, "manifest provider env vars");
+  assertArrayIncludes(setupProvider.envVars, "OMNIROUTE_API_KEY", "manifest provider env vars");
+  // OpenClaw treats every setup env var as a credential candidate.
+  if (setupProvider.envVars.includes("OMNIROUTE_BASE_URL")) {
+    fail("manifest provider env vars: OMNIROUTE_BASE_URL is not a credential");
   }
 }
 
