@@ -35,8 +35,9 @@ openclaw --version
 openclaw plugins inspect omniroute
 ```
 
-Record the plugin version, its install source (ClawHub or a local path), and the
-OpenClaw version. The supported OpenClaw floor is `2026.7.1`; some behavior
+Record the plugin version, its install source (ClawHub or a local path), its
+root directory, and the OpenClaw version. `openclaw plugins inspect omniroute --json`
+reports the root directory as `plugin.rootDir`. The supported OpenClaw floor is `2026.7.1`; some behavior
 described below needs a newer host.
 
 ## 2. Endpoint and credentials
@@ -66,17 +67,23 @@ and URL resolution as the plugin. It performs one authenticated
 `GET /v1/models`, sends no inference request, changes nothing, and redacts
 credentials and URL query strings.
 
+Run the audit from the installed plugin's root directory, so a local-path or
+linked install audits the copy OpenClaw actually loads:
+
 ```bash
-node "${OPENCLAW_STATE_DIR:-$HOME/.openclaw}/extensions/omniroute/dist/catalog-audit-bin.js" \
-  --agent main --json
+PLUGIN_ROOT="$(openclaw plugins inspect omniroute --json | node -e \
+  'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).plugin.rootDir))')"
+node "$PLUGIN_ROOT/dist/catalog-audit-bin.js" --agent main --json
 ```
 
-Use the user's agent id in place of `main` when it differs.
+A default ClawHub install lives at
+`${OPENCLAW_STATE_DIR:-$HOME/.openclaw}/extensions/omniroute`; a local-path
+install does not. Use the user's agent id in place of `main` when it differs.
 
-- A connection error, an HTTP 401 or 403, or a credential-resolution error
-  means the problem is reachability or credentials, before any plugin behavior
-  is involved. When no key resolves, the audit sends the request without
-  credentials, so a missing key usually shows up as a 401.
+- A connection error, an HTTP 401 or 403, or
+  `No API key found for provider "omniroute"` means the problem is reachability
+  or credentials, before any plugin behavior is involved. The audit resolves the
+  key for the agent you name, from the environment of the shell you run it in.
 - Requests from embeddings, image, video, music generation, or speech that fail
   with `OmniRoute API key missing`, and web search or web fetch that report
   `OmniRoute API key is not configured.`, have the same cause.
