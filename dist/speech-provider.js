@@ -73,7 +73,7 @@ function normalizeSpeechProviderConfig(rawConfig) {
     const raw = readSpeechProviderConfig(rawConfig);
     const apiKey = normalizeResolvedSecretInputString({
         value: raw.apiKey,
-        path: "messages.tts.providers.omniroute.apiKey",
+        path: "tts.providers.omniroute.apiKey (messages.tts.providers.omniroute.apiKey on older OpenClaw releases)",
     });
     const baseUrl = readString(raw.baseUrl);
     const model = readString(raw.model, raw.modelId);
@@ -91,7 +91,9 @@ function normalizeSpeechProviderConfig(rawConfig) {
 function requireSpeechModel(req) {
     const model = readString(req.providerOverrides?.model, req.providerOverrides?.modelId, req.providerConfig.model, req.providerConfig.modelId);
     if (!model) {
-        throw new Error("OmniRoute speech requires an explicit model. Configure messages.tts.providers.omniroute.model with a model advertised by OmniRoute's /v1/models endpoint.");
+        throw new Error("OmniRoute speech requires an explicit model: set tts.providers.omniroute.model " +
+            "(messages.tts.providers.omniroute.model on older OpenClaw releases, including 2026.7.1) " +
+            "to a model advertised by OmniRoute's /v1/models endpoint.");
     }
     return model;
 }
