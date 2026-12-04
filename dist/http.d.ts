@@ -1,4 +1,4 @@
-import { type SsrFPolicy } from "openclaw/plugin-sdk/ssrf-runtime";
+import { fetchWithSsrFGuard, type SsrFPolicy } from "openclaw/plugin-sdk/ssrf-runtime";
 type DispatcherPolicy = {
     mode: "direct";
     connect?: Record<string, unknown>;
@@ -11,10 +11,22 @@ type DispatcherPolicy = {
     proxyUrl: string;
     proxyTls?: Record<string, unknown>;
 };
+type GuardedFetchOptions = Parameters<typeof fetchWithSsrFGuard>[0];
+/**
+ * Add a per-hop dispatcher so a redirect to another origin does not reuse the
+ * request's TLS settings. OpenClaw strips sensitive headers on such a redirect
+ * but otherwise keeps the dispatcher policy. The hook returns an explicit
+ * policy for every hop, because the guard falls back to `dispatcherPolicy`
+ * when it returns nothing. Hosts from the 2026.7.1 floor honor this option,
+ * though the floor's public type omits it.
+ */
+export declare function withRedirectScopedDispatcher(options: GuardedFetchOptions & {
+    dispatcherPolicy?: DispatcherPolicy;
+}): GuardedFetchOptions;
 /**
  * Scope provider-wide request settings to a capability-specific endpoint.
  * Only an endpoint on the provider's origin inherits provider credentials,
- * headers, auth, and target TLS; another origin keeps proxy and
+ * headers, auth, and target TLS; another origin keeps proxy routing and
  * private-network policy only.
  */
 export declare function scopeOmniRouteRequestToOrigin(params: {

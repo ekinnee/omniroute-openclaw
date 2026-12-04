@@ -249,7 +249,7 @@ describe("OmniRoute embedding provider", () => {
     });
 
     await expect(result.provider?.embedBatch(["hello"])).rejects.toThrow(
-      "OmniRoute embeddings require memorySearch.remote.apiKey for a different origin",
+      /OmniRoute embeddings require their own apiKey for a different origin: set memory\.search\.remote\.apiKey \(agents\.defaults\.memorySearch\.remote\.apiKey/,
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });

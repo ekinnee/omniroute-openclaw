@@ -91,7 +91,9 @@ The empty `models` array is intentional: OpenClaw requires it for an authored cu
 
 ### Transport TLS limitation
 
-For plugin-owned discovery, catalog audit, same-origin embeddings, image/video/music generation, speech, batch transcription, and search requests, target TLS overrides in `models.providers.omniroute.request.tls` cannot be combined with `request.proxy.mode: "explicit-proxy"`. The plugin rejects this combination before making the request because the guarded SDK transport cannot represent independent target TLS settings for an explicit proxy. Direct and `env-proxy` transport retain support for target TLS overrides. This does not change the compatibility floor or OpenClaw-owned chat transport.
+For plugin-owned discovery, catalog audit, same-origin embeddings, image/video/music generation, same-origin speech, batch transcription, and search requests, target TLS overrides in `models.providers.omniroute.request.tls` cannot be combined with `request.proxy.mode: "explicit-proxy"`. The plugin rejects this combination before making the request because the guarded SDK transport cannot represent independent target TLS settings for an explicit proxy. Direct and `env-proxy` transport retain support for target TLS overrides. This does not change the compatibility floor or OpenClaw-owned chat transport.
+
+With an explicit proxy, OpenClaw applies `request.proxy.tls` to the connection to the destination, not to the proxy, even though its config help describes the setting as proxy TLS. The plugin therefore treats it as target TLS: an embedding or speech endpoint on a different origin from the gateway does not receive it. A redirect to another origin keeps proxy routing but drops client TLS settings (`request.tls`, and explicit-proxy `request.proxy.tls`), as OpenClaw already drops credential headers.
 
 ### Catalog Metadata Audit
 
@@ -115,20 +117,26 @@ Configure a specific embedding model from OmniRoute's `GET /v1/models` response:
 
 ```json5
 {
-  agents: {
-    defaults: {
-      memorySearch: {
-        provider: "omniroute",
-        model: "provider/embedding-model-from-omniroute",
-      },
+  memory: {
+    search: {
+      provider: "omniroute",
+      model: "provider/embedding-model-from-omniroute",
     },
   },
 }
 ```
 
+Current OpenClaw releases use `memory.search`, with per-agent overrides under
+`agents.entries.<id>.memory.search`. Older releases, including the `2026.7.1`
+floor, use `agents.defaults.memorySearch` and per-agent `memorySearch` entries
+instead. Each release rejects the other's paths; `openclaw doctor --fix`
+migrates an older configuration.
+
 The plugin does not default embeddings to `auto`. Embedding model and dimensionality are part of the vector index identity, so changing either can invalidate an existing index or make queries fail.
 
-A `memorySearch.remote.baseUrl` on the same origin as the effective OmniRoute gateway can use the provider credential. If the scheme, hostname, or effective port differs, set a dedicated `memorySearch.remote.apiKey`. The alternate endpoint uses that key and any embedding-specific headers. Embeddings inherit provider-wide authentication, headers, and target TLS settings only when the configured URL shares the gateway's origin. The configured proxy and private-network policy still apply.
+A `remote.baseUrl` on the same origin as the effective OmniRoute gateway can use the provider credential. If the scheme, hostname, or effective port differs, set a dedicated `remote.apiKey` (`memory.search.remote.apiKey`, or `agents.defaults.memorySearch.remote.apiKey` on older releases). The alternate endpoint receives only that key and any embedding-specific `remote.headers`. Since 3.0.0 it no longer inherits provider-wide authentication, headers, or target TLS settings such as a private CA or client certificate, so an endpoint that needs those can fail even with its own key. The configured proxy routing and private-network policy still apply.
+
+OpenClaw merges per-agent memory-search settings field by field. A per-agent override that changes only `remote.baseUrl` keeps the default `remote.apiKey` and `remote.headers`, and the plugin cannot tell an inherited key from one set for that endpoint. When an agent points embeddings at a different origin, set its own `remote.apiKey` and `remote.headers` in the same override.
 
 ### Image Generation
 
@@ -231,20 +239,21 @@ configuration or environment variables:
 
 ```json5
 {
-  messages: {
-    tts: {
-      provider: "omniroute",
-      providers: {
-        omniroute: {
-          model: "provider/tts-model-from-omniroute",
-          voice: "coral",
-          responseFormat: "mp3",
-        },
+  tts: {
+    provider: "omniroute",
+    providers: {
+      omniroute: {
+        model: "provider/tts-model-from-omniroute",
+        voice: "coral",
+        responseFormat: "mp3",
       },
     },
   },
 }
 ```
+
+Current OpenClaw releases use top-level `tts`. Older releases, including the
+`2026.7.1` floor, use `messages.tts` with the same contents.
 
 Supported voices are the OpenAI-compatible voice IDs exposed by the plugin. Supported
 formats are `mp3`, `opus`, and `wav`; voice notes default to `opus`, while audio files
@@ -253,9 +262,17 @@ formats, and responses whose MIME type or bytes do not match the requested forma
 
 The speech config may also set its own `apiKey` and `baseUrl`. A speech `baseUrl` on the
 same origin as the effective OmniRoute gateway can use the provider credential. If the
-scheme, hostname, or effective port differs, set a dedicated speech `apiKey`; that
-endpoint receives only that key, and provider-wide authentication, headers, and target TLS
-settings are not sent to it. The configured proxy and private-network policy still apply.
+scheme, hostname, or effective port differs, set a dedicated speech `apiKey`
+(`tts.providers.omniroute.apiKey`, or `messages.tts.providers.omniroute.apiKey` on older
+releases). That endpoint receives only that key; provider-wide authentication, headers,
+and target TLS settings such as a private CA or client certificate are not sent to it, so
+an endpoint that needs them can fail even with its own key. The configured proxy routing
+and private-network policy still apply. Without a dedicated key, OmniRoute does not report
+itself ready for speech on that endpoint.
+
+A speech persona's provider settings are laid over the base speech settings, so a persona
+that changes only `baseUrl` keeps the base `apiKey`. When a persona points at a different
+origin, give it its own `apiKey`.
 
 ### Batch Audio Transcription
 
