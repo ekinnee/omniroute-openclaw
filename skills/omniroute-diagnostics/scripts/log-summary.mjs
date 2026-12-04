@@ -1,24 +1,120 @@
 #!/usr/bin/env node
-// Reads `openclaw logs --json` on stdin and prints, for OmniRoute-related lines,
-// only a timestamp, HTTP status, error code, and request ID. Log messages can
-// hold prompts, private URLs, or credentials that redaction missed, so the
-// message text itself is never printed. If any line cannot be parsed, nothing
-// from the input is printed at all.
-const RELEVANT = /omniroute|provider-error|model-fallback/i;
+// Reads `openclaw logs --json` on stdin and prints, for log records that
+// OpenClaw attributes to the OmniRoute provider, only a timestamp, HTTP status,
+// failure reason, error code, and request ID.
+//
+// Log text can hold prompts, private URLs, or credentials that redaction
+// missed, so free text is never searched or printed. Values are read only from
+// named fields of the structured record, and each must pass a strict check:
+// the status is a number, reasons and codes come from fixed lists, and a
+// request ID must have a known identifier shape. If any line cannot be parsed,
+// nothing from the input is printed at all.
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
-const STATUS = /\b(?:status|statusCode|HTTP)\b["'=:\s]{1,4}([1-5]\d\d)\b/i;
-const CODE = /\bcode["'=:\s]{1,4}([a-z][a-z0-9_]{2,47})\b/;
+// OpenClaw's failover reasons (packages/gateway-protocol failover-reasons).
+const REASONS = new Set([
+  "auth",
+  "auth_permanent",
+  "format",
+  "rate_limit",
+  "overloaded",
+  "billing",
+  "server_error",
+  "route_unavailable",
+  "timeout",
+  "tls_certificate",
+  "context_overflow",
+  "model_not_found",
+  "session_expired",
+  "empty_response",
+  "no_error_details",
+  "unclassified",
+  "unknown",
+]);
+// Error codes and types that OmniRoute and its upstream providers return.
+const CODES = new Set([
+  "provider_not_configured",
+  "model_cooldown",
+  "rate_limit_error",
+  "rate_limit_exceeded",
+  "authentication_error",
+  "invalid_api_key",
+  "permission_error",
+  "insufficient_quota",
+  "billing_error",
+  "invalid_request_error",
+  "not_found_error",
+  "model_not_found",
+  "overloaded_error",
+  "api_error",
+  "server_error",
+  "timeout_error",
+  "context_length_exceeded",
+]);
 const REQUEST_ID =
-  /\b(?:x-request-id|request[-_ ]?id|requestId)["'=:\s]{1,4}([A-Za-z0-9][A-Za-z0-9_-]{5,63})\b/;
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:req|request|chatcmpl|gen|msg)[-_][A-Za-z0-9]{6,48})$/;
+
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// The structured arguments of a log call are the object values of `raw`.
+function structuredRecords(entry) {
+  if (typeof entry.raw !== "string") {
+    return [];
+  }
+  let raw;
+  try {
+    raw = JSON.parse(entry.raw);
+  } catch {
+    return [];
+  }
+  return isRecord(raw) ? Object.values(raw).filter(isRecord) : [];
+}
+
+// A fallback record names the provider that produced the result as
+// `candidateProvider`; other records use `provider`.
+function attributedToOmniRoute(record) {
+  const owner = "candidateProvider" in record ? record.candidateProvider : record.provider;
+  return owner === "omniroute";
+}
+
+function pick(values, allowed) {
+  let seen = false;
+  for (const value of values) {
+    if (typeof value !== "string" || value === "") {
+      continue;
+    }
+    if (allowed.has(value)) {
+      return value;
+    }
+    seen = true;
+  }
+  // A value was logged but is masked or not on the list: say so without echoing it.
+  return seen ? "other" : "-";
+}
+
+function describe(record) {
+  const native = isRecord(record.nativeError) ? record.nativeError : {};
+  const statusValue = [record.status, record.statusCode, native.status].find(
+    (value) => Number.isInteger(value) && value >= 100 && value <= 599,
+  );
+  const ids = [record.requestId, record.request_id, native.requestId, native.request_id].filter(
+    (value) => typeof value === "string" && value !== "",
+  );
+  const id = ids.find((value) => REQUEST_ID.test(value));
+  return {
+    status: statusValue === undefined ? "-" : String(statusValue),
+    reason: pick([record.reason, record.failoverReason], REASONS),
+    code: pick([record.code, record.providerErrorType, record.errorType, native.code, native.type], CODES),
+    requestId: id ?? (ids.length > 0 ? "present" : "-"),
+  };
+}
 
 let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => (input += chunk));
 process.stdin.on("end", () => {
   const rows = [];
-  let relevant = 0;
-  let withoutFields = 0;
   let logLines = 0;
+  let attributed = 0;
   for (const line of input.split("\n")) {
     if (!line.trim()) {
       continue;
@@ -29,41 +125,39 @@ process.stdin.on("end", () => {
     } catch {
       entry = undefined;
     }
-    if (!entry || typeof entry !== "object" || typeof entry.type !== "string") {
+    if (!isRecord(entry) || typeof entry.type !== "string") {
       console.log(
         "logs: could not be parsed safely; ask the user for a sanitized excerpt instead of reading raw logs",
       );
       process.exitCode = 2;
       return;
     }
-    if (entry.type !== "log" || typeof entry.message !== "string") {
+    if (entry.type !== "log") {
       continue;
     }
     logLines += 1;
-    const subsystem = typeof entry.subsystem === "string" ? entry.subsystem : "";
-    // `raw` is the structured record behind the message; status and code live there.
-    const text = typeof entry.raw === "string" ? entry.raw : entry.message;
-    if (!RELEVANT.test(entry.message) && !RELEVANT.test(subsystem) && !RELEVANT.test(text)) {
-      continue;
+    for (const record of structuredRecords(entry).filter(attributedToOmniRoute)) {
+      attributed += 1;
+      const { status, reason, code, requestId } = describe(record);
+      if (status === "-" && reason === "-" && code === "-" && requestId === "-") {
+        continue;
+      }
+      const time = typeof entry.time === "string" && TIME.test(entry.time) ? entry.time : "unknown";
+      rows.push(`time=${time} status=${status} reason=${reason} code=${code} request_id=${requestId}`);
     }
-    relevant += 1;
-    const status = STATUS.exec(text)?.[1];
-    const code = CODE.exec(text)?.[1];
-    const requestId = REQUEST_ID.exec(text)?.[1];
-    if (!status && !code && !requestId) {
-      withoutFields += 1;
-      continue;
-    }
-    const time = typeof entry.time === "string" && TIME.test(entry.time) ? entry.time : "unknown";
-    rows.push(
-      `time=${time} status=${status ?? "-"} code=${code ?? "-"} request_id=${requestId ?? "-"}`,
+  }
+  if (logLines === 0) {
+    console.log(
+      "logs: no log lines were read; the logs command probably failed, so this says nothing about errors",
     );
+    process.exitCode = 3;
+    return;
   }
   for (const row of rows) {
     console.log(row);
   }
   console.log(
-    `summary: ${logLines} log lines read, ${relevant} OmniRoute-related, ` +
-      `${withoutFields} of those had no status, code, or request ID`,
+    `summary: ${logLines} log lines read, ${attributed} records attributed to the omniroute provider, ` +
+      `${rows.length} with a status, reason, code, or request ID`,
   );
 });

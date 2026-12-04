@@ -3,7 +3,7 @@
 // says the OmniRoute credential comes from. The status JSON holds credential
 // fragments and SecretRef identifiers for every provider, so nothing from the
 // input is echoed: output is built from fixed strings, booleans, and a count.
-const KINDS = new Set(["env", "models.json", "profiles", "aws-sdk", "missing"]);
+const KINDS = new Set(["env", "models.json", "profiles", "synthetic", "aws-sdk", "missing"]);
 
 let input = "";
 process.stdin.setEncoding("utf8");
@@ -16,7 +16,9 @@ process.stdin.on("end", () => {
       throw new Error("no provider list");
     }
   } catch {
-    console.log("auth status: could not be read safely; do not print the raw output");
+    console.log(
+      "auth status: could not be read; check that the agent id exists, and do not print the raw output",
+    );
     process.exitCode = 2;
     return;
   }

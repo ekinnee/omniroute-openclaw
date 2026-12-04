@@ -295,10 +295,12 @@ OpenClaw, or this plugin owns the problem.
 The skill works from the failure that already happened. Unless you ask, it
 sends no inference request, does not refresh the model catalog, and does not
 post anything. It reads auth status and Gateway logs only through bundled
-filters that pass on the credential source label and each log line's
-timestamp, status, error code, and request ID, so prompts, URLs, and key
-material in that output stay out of the conversation. It drafts a sanitized
-report for you to review.
+filters. They pass on the credential source label and, for failures OpenClaw
+attributes to OmniRoute, the timestamp, status, failure reason, error code,
+and request ID, taken from named fields and checked against fixed lists. Log
+message text is never passed on. Your gateway's base URL does appear in the
+conversation; the skill redacts it from the report it drafts for you to
+review.
 
 ## How It Works
 
