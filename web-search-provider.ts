@@ -9,7 +9,6 @@ import {
 } from "./http.js";
 import {
   OMNIROUTE_API_KEY_ENV_VAR,
-  OMNIROUTE_BASE_URL_ENV_VAR,
   OMNIROUTE_DEFAULT_BASE_URL,
   OMNIROUTE_LABEL,
   OMNIROUTE_PROVIDER_ID,
@@ -91,7 +90,9 @@ export function createOmniRouteWebSearchProvider(): WebSearchProviderPlugin {
     id: OMNIROUTE_PROVIDER_ID,
     label: OMNIROUTE_LABEL,
     hint: "Search the web using OmniRoute's multi-provider search endpoint. Supports freshness filtering and region-specific results.",
-    envVars: [OMNIROUTE_API_KEY_ENV_VAR, OMNIROUTE_BASE_URL_ENV_VAR],
+    // OpenClaw treats web-search envVars as credential candidates. The base URL
+    // remains supported through shared resolution, but is not a credential.
+    envVars: [OMNIROUTE_API_KEY_ENV_VAR],
     authProviderId: OMNIROUTE_PROVIDER_ID,
     placeholder: "Search the web via OmniRoute",
     signupUrl: "",

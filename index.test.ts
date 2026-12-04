@@ -131,6 +131,10 @@ describe("omniroute plugin entry and integration", () => {
     expect(manifest.id).toBe("omniroute");
     expect(manifest).not.toHaveProperty("tags");
     expect(manifest.categories).toEqual(["models"]);
+    // Every setup env var is a credential candidate; the base URL is not one.
+    expect(manifest.setup.providers).toEqual([
+      expect.objectContaining({ id: "omniroute", envVars: ["OMNIROUTE_API_KEY"] }),
+    ]);
     expect(manifest.providers).toContain("omniroute");
     expect(manifest.contracts.embeddingProviders).toEqual(["omniroute"]);
     expect(manifest.contracts.imageGenerationProviders).toEqual(["omniroute"]);
@@ -265,6 +269,7 @@ describe("omniroute plugin entry and integration", () => {
         buildReplayPolicy: expect.any(Function),
       }),
     );
+    expect(registerProvider.mock.calls[0]?.[0].envVars).toEqual(["OMNIROUTE_API_KEY"]);
     expect(registerModelCatalogProvider).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "omniroute",

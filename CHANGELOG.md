@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- Stop declaring `OMNIROUTE_BASE_URL` as a provider and web-search credential
+  env var. OpenClaw treats those declarations as API-key candidates, so setting
+  only the base URL sent it as the bearer token, even ahead of a configured
+  `models.providers.omniroute.apiKey`. `OMNIROUTE_BASE_URL` still selects the
+  gateway endpoint as documented.
+
 ## [2.5.0] - 2026-11-06
 
 ### Fixed
