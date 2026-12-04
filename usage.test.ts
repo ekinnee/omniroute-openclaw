@@ -42,19 +42,39 @@ describe("OmniRoute usage reporting", () => {
     });
   });
 
-  it("resolves only the configured OmniRoute API key for usage", () => {
-    const resolveApiKeyFromConfigAndStore = vi.fn(() => "omniroute-key");
+  it("resolves the first OmniRoute API-key candidate for usage", async () => {
+    const resolveApiKeyCandidatesFromConfigAndStore = vi.fn(async () => ["omniroute-key", "profile-key"]);
+    const resolveApiKeyFromConfigAndStore = vi.fn(() => "deprecated-key");
 
-    expect(
+    await expect(
       resolveOmniRouteUsageAuth({
         env: { OMNIROUTE_API_KEY: "env-key" },
+        resolveApiKeyCandidatesFromConfigAndStore,
         resolveApiKeyFromConfigAndStore,
       } as never),
-    ).toEqual({ token: "omniroute-key" });
-    expect(resolveApiKeyFromConfigAndStore).toHaveBeenCalledWith({
+    ).resolves.toEqual({ token: "omniroute-key" });
+    expect(resolveApiKeyCandidatesFromConfigAndStore).toHaveBeenCalledWith({
       providerIds: ["omniroute"],
       envDirect: ["env-key"],
     });
+    // OpenClaw deprecates the synchronous resolver; it must not be called.
+    expect(resolveApiKeyFromConfigAndStore).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no candidates", vi.fn(async () => [])],
+    ["no candidate resolver", undefined],
+  ])("reports no usage auth with %s", async (_case, resolveApiKeyCandidatesFromConfigAndStore) => {
+    const resolveApiKeyFromConfigAndStore = vi.fn(() => "deprecated-key");
+
+    await expect(
+      resolveOmniRouteUsageAuth({
+        env: {},
+        resolveApiKeyCandidatesFromConfigAndStore,
+        resolveApiKeyFromConfigAndStore,
+      } as never),
+    ).resolves.toBeNull();
+    expect(resolveApiKeyFromConfigAndStore).not.toHaveBeenCalled();
   });
 
   it("normalizes only provider-scoped cached Session and Weekly quota windows", async () => {
