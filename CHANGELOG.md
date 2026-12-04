@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-04
+
 ### Fixed
 
 - Scope speech credentials to the configured origin. A speech `baseUrl` on a
@@ -28,6 +30,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `models.providers.omniroute.apiKey`. `OMNIROUTE_BASE_URL` still selects the
   gateway endpoint as documented
   ([PR #104](https://github.com/ekinnee/omniroute-openclaw/pull/104)).
+
+### Changed
+
+- Document why image `quality`, `background`, and `outputFormat` remain
+  undeclared, with live OmniRoute v3.8.54 results for Codex GPT Image 2.5
+  Flare and Sunburst
+  ([#102](https://github.com/ekinnee/omniroute-openclaw/issues/102),
+  [PR #108](https://github.com/ekinnee/omniroute-openclaw/pull/108)).
+
+### Compatibility
+
+- Minimum OpenClaw version remains `2026.7.1`. An embedding
+  `memorySearch.remote.baseUrl` or speech `baseUrl` on a different origin
+  from the OmniRoute gateway now needs its own API key; same-origin and
+  default configurations need no change.
 
 ## [2.5.0] - 2026-11-06
 
@@ -310,7 +327,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added environment and onboarding-based API-key configuration.
 - Added custom gateway configuration and the initial `omniroute/auto` model.
 
-[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.3.2...v2.4.0
 [2.3.2]: https://github.com/ekinnee/omniroute-openclaw/compare/v2.3.1...v2.3.2
