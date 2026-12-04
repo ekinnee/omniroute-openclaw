@@ -241,6 +241,12 @@ formats are `mp3`, `opus`, and `wav`; voice notes default to `opus`, while audio
 default to `mp3`. The plugin rejects missing models, unsupported voices, unsupported
 formats, and responses whose MIME type or bytes do not match the requested format.
 
+The speech config may also set its own `apiKey` and `baseUrl`. A speech `baseUrl` on the
+same origin as the effective OmniRoute gateway can use the provider credential. If the
+scheme, hostname, or effective port differs, set a dedicated speech `apiKey`; that
+endpoint receives only that key, and provider-wide authentication, headers, and target TLS
+settings are not sent to it. The configured proxy and private-network policy still apply.
+
 ### Batch Audio Transcription
 
 OmniRoute can serve OpenClaw media-understanding audio transcription requests through

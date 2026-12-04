@@ -9,6 +9,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- Scope speech credentials to the configured origin. A speech `baseUrl` on a
+  different origin now requires a dedicated speech `apiKey` and no longer
+  receives the shared OmniRoute key, provider request headers, provider
+  authentication, or target TLS settings. Same-origin speech URLs keep using the
+  provider credential. This applies the rule embeddings adopted in #103.
 - Stop declaring `OMNIROUTE_BASE_URL` as a provider and web-search credential
   env var. OpenClaw treats those declarations as API-key candidates, so setting
   only the base URL sent it as the bearer token, even ahead of a configured
