@@ -1,8 +1,10 @@
-# OmniRoute OpenClaw v2.5.1
+# OmniRoute OpenClaw v3.0.0
 
-This patch release fixes three ways OmniRoute credentials could be sent where
-they were not intended. Upgrading is recommended for anyone who sets
-`OMNIROUTE_BASE_URL` or points embeddings or speech at a separate endpoint.
+This release fixes three ways OmniRoute credentials could be sent where they
+were not intended. It is a major version because two of the fixes can break
+existing configurations; see **Breaking change** below. Upgrading is
+recommended for anyone who sets `OMNIROUTE_BASE_URL` or points embeddings or
+speech at a separate endpoint.
 
 ## Credential fixes
 
@@ -36,14 +38,18 @@ they were not intended. Upgrading is recommended for anyone who sets
 In both scoping fixes, an endpoint on a different origin still uses the
 configured proxy and private-network policy.
 
+## Breaking change
+
+If an embedding `memorySearch.remote.baseUrl` or a speech `baseUrl` points at a
+different origin (scheme, host, or port) from the OmniRoute gateway and relied on
+the shared OmniRoute key, set a dedicated `memorySearch.remote.apiKey` or speech
+`apiKey` before upgrading. Until you do, those requests fail with an explicit
+error and send nothing. Default and same-origin configurations are unaffected.
+
 ## Upgrade and compatibility
 
 - The minimum OpenClaw version remains `2026.7.1`, with peer and plugin API
   ranges `>=2026.7.1-0`. Default and same-origin configurations need no changes.
-- **Action may be required:** if an embedding or speech `baseUrl` points at a
-  different origin and relied on the shared OmniRoute key, set a dedicated
-  `memorySearch.remote.apiKey` or speech `apiKey`. Until you do, those requests
-  fail with an explicit error and send no request.
 
 ## Documentation
 
