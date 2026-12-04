@@ -147,6 +147,25 @@ describe("omniroute plugin entry and integration", () => {
     expect(manifest.modelCatalog.discovery).toEqual({ omniroute: "runtime" });
   });
 
+  it("packages a discoverable diagnostics skill", () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(__dirname, "openclaw.plugin.json"), "utf8"),
+    );
+    const pkg = JSON.parse(readFileSync(resolve(__dirname, "package.json"), "utf8"));
+    // OpenClaw resolves manifest skill paths from the installed plugin root, so the
+    // directory must also ship in the package.
+    expect(manifest.skills).toEqual(["./skills"]);
+    expect(pkg.files).toContain("skills");
+
+    const skill = readFileSync(
+      resolve(__dirname, "skills/omniroute-diagnostics/SKILL.md"),
+      "utf8",
+    );
+    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(skill)?.[1] ?? "";
+    expect(frontmatter).toMatch(/^name: omniroute-diagnostics$/m);
+    expect(frontmatter).toMatch(/^description: "\S[^"]*"$/m);
+  });
+
   it("has a valid entry point", () => {
     expect(existsSync(resolve(__dirname, "index.ts"))).toBe(true);
   });

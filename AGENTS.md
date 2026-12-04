@@ -25,6 +25,8 @@ Use [README.md](README.md) for installation and user-facing configuration. This 
 - `provider-catalog.ts` owns live model discovery and catalog conversion.
 - `embedding-provider.ts`, `image-generation-provider.ts`, `video-generation-provider.ts`, `web-search-provider.ts`, and `usage.ts` implement their respective capabilities.
 - `catalog-audit*.ts` implements the read-only catalog-audit command.
+- `skills/` holds agent skills that OpenClaw loads through the manifest's
+  `skills` entry; `package.json` `files` must keep shipping it.
 - `openclaw.plugin.json` declares public plugin metadata and supported contracts.
 - `dist/` is tracked generated output.
 - `README.md` is user documentation; `OMNIROUTE_SUPPORT.md` is the public capability roadmap.

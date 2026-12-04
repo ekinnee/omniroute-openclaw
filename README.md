@@ -282,6 +282,26 @@ advertised by your OmniRoute gateway; the plugin does not invent an `auto` or fa
 model. This integration is batch REST transcription only. Realtime or duplex voice
 transcription is not supported by this contract.
 
+### Diagnostics Skill
+
+The plugin bundles an `omniroute-diagnostics` skill that OpenClaw makes
+available to agents once the plugin is enabled; check with
+`openclaw skills list`. Ask your agent to diagnose an OmniRoute problem or
+to draft a bug report. The skill collects versions and non-secret
+configuration, runs the catalog audit for the affected agent, summarizes
+recent Gateway logs, matches common errors, and decides whether OmniRoute,
+OpenClaw, or this plugin owns the problem.
+
+The skill works from the failure that already happened. Unless you ask, it
+sends no inference request, does not refresh the model catalog, and does not
+post anything. It reads auth status and Gateway logs only through bundled
+filters. They pass on the credential source label and, for failures OpenClaw
+attributes to OmniRoute, the timestamp, status, failure reason, error code,
+and request ID, taken from named fields and checked against fixed lists. Log
+message text is never passed on. Your gateway's base URL does appear in the
+conversation; the skill redacts it from the report it drafts for you to
+review.
+
 ## How It Works
 
 1. **Authenticated live model discovery** — The plugin fetches `GET /v1/models` from your OmniRoute gateway and registers its chat-capable rows as `omniroute/<model-id>`. That response is authoritative: model and combo IDs are preserved exactly, and the available list varies with the gateway's upstream-provider configuration and the authenticated API key.

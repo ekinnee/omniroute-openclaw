@@ -7,6 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- Bundle an `omniroute-diagnostics` agent skill. It walks an OpenClaw agent
+  through collecting versions and configuration without exposing credentials,
+  running the catalog audit, summarizing Gateway logs, matching common symptoms,
+  deciding whether OmniRoute, OpenClaw, or this plugin owns a problem, and
+  drafting a sanitized bug report for the user to review. It is read-only by
+  default, and bundled filters keep raw auth status and log message text out
+  of the conversation. OpenClaw loads it
+  from the plugin's `skills` manifest entry, available on the `2026.7.1` floor.
+
 ### Fixed
 
 - Speech readiness applies the same origin rule as synthesis. A speech
