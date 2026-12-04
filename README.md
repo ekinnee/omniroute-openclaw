@@ -220,10 +220,12 @@ shared OmniRoute credential and base URL configuration.
 
 OpenClaw supplies the target `url`, `extractMode` (`markdown` or `text`), and
 host-owned `maxChars` limit. The plugin requests OmniRoute markdown and, in
-`text` mode, removes the Markdown decoration with a plugin-local port of
-OpenClaw 2026.7.1's conversion, because OpenClaw no longer exports that helper
-publicly. Uncommon Markdown, such as tilde fences or escaped punctuation, is
-converted more coarsely than by newer OpenClaw releases. The plugin preserves
+`text` mode, removes the Markdown decoration with a plugin-local conversion
+adapted from OpenClaw 2026.7.1's, because OpenClaw no longer exports that
+helper publicly. Fenced and inline code are kept verbatim, and the conversion
+runs in linear time on untrusted pages. Uncommon Markdown, such as tilde fences
+or escaped punctuation, is converted more coarsely than by newer OpenClaw
+releases. The plugin preserves
 the final URL, title, extractor, and upstream truncation signal, and leaves final content
 length enforcement to OpenClaw. Private, loopback, and other special-use target
 hostnames are rejected before forwarding. OmniRoute's provider-selection,

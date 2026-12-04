@@ -23,10 +23,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   A future OpenClaw release could remove their exports, and a missing export
   stops the whole plugin from loading. Music generation now builds its asset
   directly, and usage takes its type from the public `core` subpath.
-- Web fetch's `text` mode uses a plugin-local port of OpenClaw 2026.7.1's
-  Markdown-to-text conversion. Uncommon Markdown, such as tilde fences or
-  escaped punctuation, is converted more coarsely than by newer OpenClaw
-  releases.
+- Web fetch's `text` mode uses a plugin-local Markdown-to-text conversion
+  adapted from OpenClaw 2026.7.1's. It keeps fenced and inline code verbatim
+  and runs in linear time, so a hostile page cannot stall the Gateway.
+  Uncommon Markdown, such as tilde fences or escaped punctuation, is
+  converted more coarsely than by newer OpenClaw releases.
 
 ## [3.1.0] - 2026-12-04
 

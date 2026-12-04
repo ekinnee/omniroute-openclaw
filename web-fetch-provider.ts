@@ -17,49 +17,62 @@ import {
   OMNIROUTE_PROVIDER_ID,
 } from "./models.js";
 
-// Ported from OpenClaw 2026.7.1 `markdownToText` (MIT License, Copyright (c) 2026
-// OpenClaw Foundation). OpenClaw no longer exports it from a public SDK subpath.
+// Adapted from OpenClaw 2026.7.1 `markdownToText` (MIT License, Copyright (c) 2026
+// OpenClaw Foundation), which OpenClaw no longer exports from a public SDK
+// subpath. Fetched pages are untrusted, so every step below runs in linear
+// time, and code is held aside so its contents stay verbatim.
 function normalizeWhitespace(value: string): string {
-  return value
-    .replace(/\r/g, "")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/[ \t]{2,}/g, " ")
-    .trim();
+  const lines = value.replace(/\r/g, "").split("\n");
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    let end = line.length;
+    while (end > 0 && (line[end - 1] === " " || line[end - 1] === "\t")) {
+      end -= 1;
+    }
+    lines[index] = line.slice(0, end);
+  }
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
 }
 
 /** Removes Markdown decoration for OpenClaw's plain-text extract mode. */
 export function markdownToText(markdown: string): string {
-  let text = markdown;
-  text = text.replace(/!\[[^\]]*]\([^)]+\)/g, "");
-  text = text.replace(/\[([^\]]+)]\([^)]+\)/g, "$1");
-  let unfenced = "";
+  const held: string[] = [];
+  const hold = (literal: string): string => `\0${held.push(literal) - 1}\0`;
+  // NUL marks held code below and carries no meaning in fetched text.
+  const source = markdown.replaceAll("\0", "");
+  let text = "";
   let pos = 0;
-  while (pos < text.length) {
-    const open = text.indexOf("```", pos);
+  while (pos < source.length) {
+    const open = source.indexOf("```", pos);
     if (open === -1) {
-      unfenced += text.slice(pos);
+      text += source.slice(pos);
       break;
     }
-    unfenced += text.slice(pos, open);
+    text += source.slice(pos, open);
     const afterOpen = open + 3;
-    const close = text.indexOf("```", afterOpen);
+    const close = source.indexOf("```", afterOpen);
     if (close === -1) {
-      unfenced += text.slice(open);
+      text += source.slice(open);
       break;
     }
-    const firstLineEnd = text.indexOf("\n", afterOpen);
+    const firstLineEnd = source.indexOf("\n", afterOpen);
     const contentStart =
       firstLineEnd === -1 || firstLineEnd > close ? afterOpen : firstLineEnd + 1;
-    unfenced += text.slice(contentStart, close);
+    const code = source.slice(contentStart, close);
+    // The final line break stays outside so blank lines collapse as in prose.
+    text += code.endsWith("\n") ? `${hold(code.slice(0, -1))}\n` : hold(code);
     pos = close + 3;
   }
-  text = unfenced;
-  text = text.replace(/`([^`]+)`/g, "$1");
+  text = text.replace(/`([^`]+)`/g, (_match, code: string) => hold(code));
+  // Each label and destination scan stops at the next bracket.
+  text = text.replace(/!\[[^[\]]*\]\([^)[]+\)/g, "");
+  text = text.replace(/\[([^[\]]+)\]\([^)[]+\)/g, "$1");
   text = text.replace(/^#{1,6}\s+/gm, "");
-  text = text.replace(/^\s*[-*+]\s+/gm, "");
-  text = text.replace(/^\s*\d+\.\s+/gm, "");
-  return normalizeWhitespace(text);
+  text = text.replace(/^[^\S\n]*[-*+]\s+/gm, "");
+  text = text.replace(/^[^\S\n]*\d+\.\s+/gm, "");
+  const restore = (value: string): string =>
+    value.replace(/\0(\d+)\0/g, (_match, index: string) => restore(held[Number(index)]!));
+  return restore(normalizeWhitespace(text));
 }
 
 type WebFetchProviderPlugin = Parameters<OpenClawPluginApi["registerWebFetchProvider"]>[0];
