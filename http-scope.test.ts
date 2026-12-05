@@ -2,7 +2,13 @@
 import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { scopeOmniRouteRequestToOrigin } from "./http.js";
+import { fetchWithSsrFGuard, ssrfPolicyFromPrivateNetworkOptIn } from "openclaw/plugin-sdk/ssrf-runtime";
+import {
+  getOmniRouteJson,
+  postOmniRouteJson,
+  scopeOmniRouteRequestToOrigin,
+  withRedirectScopedDispatcher,
+} from "./http.js";
 
 const guardCalls = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 
@@ -46,7 +52,6 @@ function lastResolver(): HopResolver {
 describe("OmniRoute transport origin scoping", () => {
   afterEach(async () => {
     guardCalls.length = 0;
-    vi.restoreAllMocks();
     await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
   });
 
@@ -93,8 +98,7 @@ describe("OmniRoute transport origin scoping", () => {
       { mode: "explicit-proxy", proxyUrl: "https://proxy.example:8443", proxyTls: CLIENT_TLS },
       { mode: "explicit-proxy", proxyUrl: "https://proxy.example:8443" },
     ],
-  ])("drops target TLS on a redirect to another origin (%s)", async (_mode, policy, crossOrigin) => {
-    const { withRedirectScopedDispatcher } = await import("./http.js");
+  ])("drops target TLS on a redirect to another origin (%s)", (_mode, policy, crossOrigin) => {
     const options = withRedirectScopedDispatcher({
       url: "https://gateway.example/v1/models",
       dispatcherPolicy: policy as never,
@@ -108,8 +112,7 @@ describe("OmniRoute transport origin scoping", () => {
       .toEqual(crossOrigin);
   });
 
-  it("leaves requests without a dispatcher policy unchanged", async () => {
-    const { withRedirectScopedDispatcher } = await import("./http.js");
+  it("leaves requests without a dispatcher policy unchanged", () => {
     const options = { url: "https://gateway.example/v1/models" };
 
     expect(withRedirectScopedDispatcher(options)).toBe(options);
@@ -117,8 +120,6 @@ describe("OmniRoute transport origin scoping", () => {
 
   it("scopes redirects for both JSON helpers", async () => {
     const origin = await serve(json);
-    const { getOmniRouteJson, postOmniRouteJson } = await import("./http.js");
-    const { ssrfPolicyFromPrivateNetworkOptIn } = await import("openclaw/plugin-sdk/ssrf-runtime");
     const dispatcherPolicy = { mode: "direct" as const, connect: CLIENT_TLS };
     const ssrfPolicy = ssrfPolicyFromPrivateNetworkOptIn(true);
     const elsewhere = new URL("/v1/models", "http://127.0.0.1:1");
@@ -146,9 +147,6 @@ describe("OmniRoute transport origin scoping", () => {
       res.writeHead(302, { location: `${target}/v1/models` });
       res.end();
     });
-    const { fetchWithSsrFGuard, ssrfPolicyFromPrivateNetworkOptIn } =
-      await import("openclaw/plugin-sdk/ssrf-runtime");
-    const { withRedirectScopedDispatcher } = await import("./http.js");
     const options = withRedirectScopedDispatcher({
       url: `${origin}/v1/models`,
       init: { method: "GET" },

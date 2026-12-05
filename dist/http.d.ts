@@ -19,9 +19,7 @@ type GuardedFetchOptions = Parameters<typeof fetchWithSsrFGuard>[0];
  * policy for every hop, because the guard falls back to `dispatcherPolicy`
  * when it returns nothing.
  */
-export declare function withRedirectScopedDispatcher(options: GuardedFetchOptions & {
-    dispatcherPolicy?: DispatcherPolicy;
-}): GuardedFetchOptions;
+export declare function withRedirectScopedDispatcher(options: GuardedFetchOptions): GuardedFetchOptions;
 /**
  * Scope provider-wide request settings to a capability-specific endpoint.
  * Only an endpoint on the provider's origin inherits provider credentials,

@@ -19,9 +19,7 @@ import {
 } from "./models.js";
 import { resolveOmniRouteBaseUrl } from "./base-url.js";
 
-type ImageGenerationProvider = Parameters<OpenClawPluginApi["registerImageGenerationProvider"]>[0] & {
-  isConfiguredAsync: typeof isOmniRouteConfiguredAsync;
-};
+type ImageGenerationProvider = Parameters<OpenClawPluginApi["registerImageGenerationProvider"]>[0];
 type ImageGenerationRequest = Parameters<ImageGenerationProvider["generateImage"]>[0];
 type ImageGenerationResult = Awaited<ReturnType<ImageGenerationProvider["generateImage"]>>;
 type GeneratedImageAsset = ImageGenerationResult["images"][number];

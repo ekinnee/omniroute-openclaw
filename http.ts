@@ -142,9 +142,7 @@ type GuardedFetchOptions = Parameters<typeof fetchWithSsrFGuard>[0];
  * policy for every hop, because the guard falls back to `dispatcherPolicy`
  * when it returns nothing.
  */
-export function withRedirectScopedDispatcher(
-  options: GuardedFetchOptions & { dispatcherPolicy?: DispatcherPolicy },
-): GuardedFetchOptions {
+export function withRedirectScopedDispatcher(options: GuardedFetchOptions): GuardedFetchOptions {
   const policy = options.dispatcherPolicy;
   if (!policy) {
     return options;

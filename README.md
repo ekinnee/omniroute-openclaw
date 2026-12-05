@@ -350,7 +350,7 @@ capabilities mature.
 | Live model catalog (`GET /v1/models`) | ✅ Initial support |
 | Modality-specific model catalogs (`GET /v1/models`) | ✅ Initial support — publish authenticated image, video, and music rows; audio/voice catalog rows remain deferred |
 | Embeddings (`/v1/embeddings`) | ✅ Initial support |
-| Async embedding batches (`/v1/files` + `/v1/batches`) | ⏳ OpenClaw contract merged in [#129625](https://github.com/openclaw/openclaw/pull/129625); implement after it ships in a stable release ([tracking issue #58](https://github.com/ekinnee/omniroute-openclaw/issues/58)) |
+| Async embedding batches (`/v1/files` + `/v1/batches`) | ⏳ Public in the OpenClaw SDK from the `2026.10.10` floor ([OpenClaw #129625](https://github.com/openclaw/openclaw/pull/129625)); not implemented yet ([tracking issue #58](https://github.com/ekinnee/omniroute-openclaw/issues/58)) |
 | Image generation (`/v1/images/generations`) | ✅ Initial support |
 | Image edits (`/v1/images/edits`) | ✅ Supported with OmniRoute v3.8.11+ — one reference image with an edit-capable model; no masks or multiple references |
 | Web search (`/v1/search`) | ✅ Initial support |

@@ -49,7 +49,7 @@ if (process.argv[2] === "--child") {
     for (const name of ["state", "workspace", "primary", "research"]) mkdirSync(join(fixtureRoot, name));
     const configPath = join(fixtureRoot, "openclaw.json");
     for (const scenario of ["default-text", "default-json", "named-json"]) {
-      // Beta has no global default selector for multiple agents. Default cases
+      // OpenClaw has no global default selector for multiple agents. Default cases
       // use one agent; --agent proves explicit selection with a second entry.
       const ids = scenario === "named-json" ? ["primary", "research"] : ["primary"];
       const agents = {
