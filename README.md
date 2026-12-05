@@ -1,9 +1,9 @@
 # OmniRoute Provider Plugin for OpenClaw
 
-Registers [OmniRoute](https://github.com/diegosouzapw/OmniRoute) — a multi-provider model routing proxy — as a first-class text inference, embedding, image generation, video generation, music generation, speech, batch audio transcription, web fetch, and web search provider in [OpenClaw](https://github.com/openclaw/openclaw). Install the plugin from [ClawHub](https://clawhub.ai/ekinnee/plugins/omniroute-provider). Routes through models from 236+ providers with automatic fallback, live model discovery, and OpenAI-compatible transport.
+Registers [OmniRoute](https://github.com/cheaper-inference/OmniRoute) — a multi-provider model routing proxy — as a first-class text inference, embedding, image generation, video generation, music generation, speech, batch audio transcription, web fetch, and web search provider in [OpenClaw](https://github.com/openclaw/openclaw). Install the plugin from [ClawHub](https://clawhub.ai/ekinnee/plugins/omniroute-provider). Routes through models from 236+ providers with automatic fallback, live model discovery, and OpenAI-compatible transport.
 
-Current release: `4.0.1`. See the [changelog](CHANGELOG.md) for version history
-and the [GitHub Release](https://github.com/ekinnee/omniroute-openclaw/releases/tag/v4.0.1)
+Current release: `4.0.2`. See the [changelog](CHANGELOG.md) for version history
+and the [GitHub Release](https://github.com/ekinnee/omniroute-openclaw/releases/tag/v4.0.2)
 for the compatibility contract and verification record.
 
 This plugin requires OpenClaw `2026.10.10` or newer. Provider readiness and the
@@ -15,7 +15,9 @@ preparation. On an older OpenClaw, install `3.1.0`, the last release for the
 ## Quick Start
 
 ```bash
-# Install from ClawHub
+# Install from ClawHub. OpenClaw asks you to review the plugin's declared
+# capabilities first. In a script or other non-interactive shell, add
+# --accept-capabilities once you have reviewed them.
 openclaw plugins install clawhub:@ekinnee/omniroute-provider
 
 # If OmniRoute runs remotely, point the plugin at its reachable `/v1` endpoint.
@@ -40,11 +42,11 @@ Text models advertised with `supported_endpoints: ["responses"]` are included
 because OmniRoute translates their requests through `/v1/chat/completions`.
 Their advertised limits and capabilities are preserved just like other chat rows.
 
-Failed chat discovery reports `unavailable` to hosts that support discovery
-outcomes, allowing OpenClaw to retain the same credential's last good list and
-retry. Older supported hosts still receive an empty provider projection without
-a thrown catalog-hook error. A valid empty listing or missing credential remains
-a no-result response; the plugin does not invent fallback models.
+Failed chat discovery reports `unavailable`, allowing OpenClaw to retain the
+same credential's last good list and retry. The plugin returns no provider for
+that attempt and does not throw from the catalog hook. A valid empty listing or
+missing credential remains a no-result response; the plugin does not invent
+fallback models.
 
 When OmniRoute returns HTTP 401 with the structured code `provider_not_configured`,
 the selected route fails as a request/configuration error without cooling down
@@ -65,7 +67,7 @@ After upgrading, authenticate to OmniRoute and run `openclaw models list` to ref
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `OMNIROUTE_API_KEY` | Yes | — | API key for your OmniRoute gateway |
+| `OMNIROUTE_API_KEY` | Unless OpenClaw holds the key | — | API key for your OmniRoute gateway. A key stored in an OpenClaw auth profile or in `models.providers.omniroute.apiKey` works in its place. |
 | `OMNIROUTE_BASE_URL` | No | `http://localhost:20128/v1` | Custom base URL |
 
 ### OpenClaw Config
@@ -90,7 +92,7 @@ The empty `models` array is intentional: OpenClaw requires it for an authored cu
 
 ### Transport TLS limitation
 
-For plugin-owned discovery, catalog audit, same-origin embeddings, image/video/music generation, same-origin speech, batch transcription, and search requests, target TLS overrides in `models.providers.omniroute.request.tls` cannot be combined with `request.proxy.mode: "explicit-proxy"`. The plugin rejects this combination before making the request because the guarded SDK transport cannot represent independent target TLS settings for an explicit proxy. Direct and `env-proxy` transport retain support for target TLS overrides. This does not change the compatibility floor or OpenClaw-owned chat transport.
+For plugin-owned discovery, catalog audit, same-origin embeddings, image/video/music generation, same-origin speech, web fetch, and web search requests, target TLS overrides in `models.providers.omniroute.request.tls` cannot be combined with `request.proxy.mode: "explicit-proxy"`. The plugin rejects this combination before making the request because the guarded SDK transport cannot represent independent target TLS settings for an explicit proxy. Direct and `env-proxy` transport retain support for target TLS overrides. This does not change the compatibility floor or OpenClaw-owned chat transport. Batch transcription also goes through OpenClaw's transport, by way of its transcription helper, so the plugin's check does not cover it.
 
 With an explicit proxy, OpenClaw applies `request.proxy.tls` to the connection to the destination, not to the proxy, even though its config help describes the setting as proxy TLS. The plugin therefore treats it as target TLS: an embedding or speech endpoint on a different origin from the gateway does not receive it.
 
@@ -145,13 +147,19 @@ Configure a specific image model from OmniRoute's `GET /v1/models` response:
 {
   agents: {
     defaults: {
-      imageGenerationModel: {
-        primary: "omniroute/provider/image-model-from-omniroute",
+      mediaModels: {
+        image: {
+          primary: "omniroute/provider/image-model-from-omniroute",
+        },
       },
     },
   },
 }
 ```
+
+Configurations written for earlier OpenClaw releases set
+`agents.defaults.imageGenerationModel` instead, which OpenClaw `2026.10.10`
+rejects; run `openclaw doctor --fix` after upgrading OpenClaw to migrate them.
 
 Image editing requires OmniRoute v3.8.11 or newer. For an edit, supply exactly one reference image and select an OmniRoute model that supports image editing. The plugin sends the reference image as a data URL in a JSON request to `/v1/images/edits`. Masks and multiple reference images are not currently supported.
 
@@ -200,11 +208,16 @@ When a call omits `count`, the plugin uses this setting, or `5` if it is unset.
 An explicit `count` keeps its existing handling and takes precedence. The tool's
 parameter description shows the effective default.
 
+A `tools.web.search.apiKey`, when set, is used for searches in place of the
+shared OmniRoute credential.
+
 ### Web Fetch
 
 OmniRoute can serve OpenClaw web fetch requests through `POST /v1/web/fetch`.
 The plugin registers itself as a web-fetch provider automatically and uses the
-shared OmniRoute credential and base URL configuration.
+shared OmniRoute credential and base URL configuration. A
+`tools.web.fetch.apiKey`, when set, is used for fetches in place of the shared
+credential.
 
 ```json5
 {
@@ -309,7 +322,7 @@ review.
 
 1. **Authenticated live model discovery** — The plugin fetches `GET /v1/models` from your OmniRoute gateway and registers its chat-capable rows as `omniroute/<model-id>`. That response is authoritative: model and combo IDs are preserved exactly, and the available list varies with the gateway's upstream-provider configuration and the authenticated API key.
 2. **Authenticated media catalogs** — The same credential-scoped response publishes image, video, and music rows through OpenClaw's modality-specific pickers. Model IDs and advertised capability objects are preserved; classification uses explicit type, endpoint, and output-modality metadata. Audio/voice catalog rows remain deferred, while speech synthesis and batch transcription use explicitly configured models through OpenClaw's speech and media-understanding contracts.
-3. **No synthetic default** — The plugin does not hardcode `auto`, any other combo, or a fallback model. A model is shown only when OmniRoute advertises it; discovery failure does not fabricate a model selection. Chat rows missing a positive context or output limit are excluded from discovery until OmniRoute advertises both; the catalog audit still shows those rows and their missing metadata.
+3. **No synthetic default** — The plugin does not add `auto`, any other combo, or a fallback model to the catalogs it publishes. A model is shown only when OmniRoute advertises it; discovery failure does not fabricate a model selection. Chat rows missing a positive context or output limit are excluded from discovery until OmniRoute advertises both; the catalog audit still shows those rows and their missing metadata.
 4. **Catalog diagnostics** — The packaged `omniroute-catalog-audit` command shows the authenticated gateway's advertised metadata without filling gaps with plugin guesses. Discovery excludes rows with missing or invalid sizing; missing thinking tiers do not create controls.
 5. **Reasoning controls from metadata** — A thinking selector is exposed only when the returned row advertises explicit `effort_tiers`. `supportsThinking` without those tiers still marks the model as reasoning-capable, but it does not invent `none`/`low`/`medium`/`high`/`xhigh` controls. OpenClaw's off state is sent as `reasoning_effort: "none"`; supported non-off levels are passed through using the returned effort metadata. OpenClaw continues to own the configured/session default when no level is explicitly selected—the plugin does not invent another default.
 6. **OpenAI-compatible transport** — Text requests use standard OpenAI chat completions format (`POST /v1/chat/completions`) with streaming usage support.
@@ -318,9 +331,9 @@ review.
 9. **Music generation** — Music requests use `POST /v1/music/generations` with an explicitly selected model and prompt. Inline base64 and hosted URL results are materialized as bounded audio assets through guarded transport; edit and image-conditioned modes remain disabled until OmniRoute exposes a uniform contract.
 10. **Speech synthesis** — Speech requests use OmniRoute's `POST /v1/audio/speech` endpoint with an explicitly configured model, supported voice, and output format.
 11. **Batch audio transcription** — Audio requests use OmniRoute's multipart `POST /v1/audio/transcriptions` endpoint with an explicitly configured model. OpenClaw's public multipart helper preserves the upload filename and MIME type, while bounded response validation rejects missing transcript text.
-12. **Web search** — Search requests use OmniRoute's `POST /v1/search` endpoint. The plugin registers as a web search provider automatically.
+12. **Web search** — Search requests use OmniRoute's `POST /v1/search` endpoint. Every search request sends `model: "auto"`; search has no model setting. The plugin registers as a web search provider automatically.
 13. **Web fetch** — Fetch requests use OmniRoute's `POST /v1/web/fetch` endpoint with markdown extraction and metadata enabled. The adapter preserves the public OpenClaw result fields and does not implement a second provider fallback policy.
-13. **Provider quota usage** — OpenClaw status and usage views can read OmniRoute's credential-scoped cached quota snapshot from `GET /api/usage/om-usage?format=json`. Enable usage visibility for that OmniRoute API key; a key without that permission reports an explicit unavailable status and never exposes other gateway connections.
+14. **Provider quota usage** — OpenClaw status and usage views can read OmniRoute's credential-scoped cached quota snapshot from `GET /api/usage/om-usage?format=json`. Enable usage visibility for that OmniRoute API key; a key without that permission reports an explicit unavailable status and never exposes other gateway connections.
 
 Usage windows use raw consumption from the gateway-selected connection, without
 combining other connections or applying quota cutoffs. Valid quota labels and
@@ -369,7 +382,7 @@ capabilities mature.
 | `/v1/messages` | Anthropic-compatible — no OpenClaw provider surface |
 | `/v1/rerank` | Cohere-compatible rerank — no OpenClaw provider surface |
 | `/v1/moderations` | OpenAI-compatible moderation — no OpenClaw provider surface |
-| `/v1/batches`, `/v1/files` | OpenClaw `main` now exposes an embedding-specific asynchronous batch runtime. Generic file and non-embedding batch operations still have no plugin surface. |
+| `/v1/batches`, `/v1/files` | OpenClaw `2026.10.10` and newer expose an embedding-specific asynchronous batch runtime, which this plugin does not implement yet (see the table above). Generic file and non-embedding batch operations still have no plugin surface. |
 
 ## Development
 

@@ -7,12 +7,33 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-12-05
+
 ### Fixed
 
 - Web fetch `text` extraction runs in linear time on pages with many code
   fences on one line, or with long runs of carriage returns or Unicode line
   separators. Such a page could block the Gateway's event loop for seconds. The
-  extracted text is unchanged.
+  extracted text is unchanged
+  ([PR #121](https://github.com/ekinnee/omniroute-openclaw/pull/121)).
+- The README's image generation example sets `agents.defaults.mediaModels.image`.
+  It showed `agents.defaults.imageGenerationModel`, which OpenClaw `2026.10.10`
+  rejects ([PR #124](https://github.com/ekinnee/omniroute-openclaw/pull/124)).
+- The README and support roadmap no longer say the plugin rejects an
+  explicit-proxy target TLS override for batch transcription, which goes through
+  OpenClaw's transport. They now name web fetch among the requests the plugin
+  does reject ([PR #124](https://github.com/ekinnee/omniroute-openclaw/pull/124)).
+- Smaller documentation corrections: web search uses `POST /v1/search` only and
+  always sends `model: "auto"`; `OMNIROUTE_API_KEY` is not required when
+  OpenClaw already holds the key; the async embedding-batch contract is public
+  from the `2026.10.10` floor; and the OmniRoute link names its current
+  repository ([PR #124](https://github.com/ekinnee/omniroute-openclaw/pull/124)).
+
+### Changed
+
+- Type workarounds and repeated checks left over from the `2026.10.10` floor
+  raise are removed. Runtime behavior is unchanged
+  ([PR #122](https://github.com/ekinnee/omniroute-openclaw/pull/122)).
 
 ## [4.0.1] - 2026-12-04
 
@@ -59,7 +80,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   ([PR #115](https://github.com/ekinnee/omniroute-openclaw/pull/115)).
 - Web fetch's `text` mode uses a plugin-local Markdown-to-text conversion
   adapted from OpenClaw 2026.7.1's. It keeps fenced and inline code verbatim
-  and runs in linear time, so a hostile page cannot stall the Gateway.
+  and runs in linear time, so a hostile page cannot stall the Gateway. Two
+  kinds of content were still quadratic until 4.0.2.
   Uncommon Markdown, such as tilde fences or escaped punctuation, is
   converted more coarsely than by newer OpenClaw releases
   ([PR #115](https://github.com/ekinnee/omniroute-openclaw/pull/115)).
@@ -426,7 +448,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added environment and onboarding-based API-key configuration.
 - Added custom gateway configuration and the initial `omniroute/auto` model.
 
-[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v4.0.1...HEAD
+[Unreleased]: https://github.com/ekinnee/omniroute-openclaw/compare/v4.0.2...HEAD
+[4.0.2]: https://github.com/ekinnee/omniroute-openclaw/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/ekinnee/omniroute-openclaw/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.1.0...v4.0.0
 [3.1.0]: https://github.com/ekinnee/omniroute-openclaw/compare/v3.0.0...v3.1.0

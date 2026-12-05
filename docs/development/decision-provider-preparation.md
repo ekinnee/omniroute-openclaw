@@ -1,6 +1,6 @@
 # Decision provider preparation
 
-This branch prepares an internal System One codec. It does **not** register a
+The plugin includes an internal System One codec. It does **not** register a
 decision provider, publish decision models, or enable Jev in OpenClaw. Existing
 plugin compatibility, configuration and supported capabilities remain unchanged.
 
