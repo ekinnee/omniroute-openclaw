@@ -41,9 +41,11 @@ export function markdownToText(markdown) {
             text += source.slice(open);
             break;
         }
-        const firstLineEnd = source.indexOf("\n", afterOpen);
-        const contentStart = firstLineEnd === -1 || firstLineEnd > close ? afterOpen : firstLineEnd + 1;
-        const code = source.slice(contentStart, close);
+        // Look for the end of the info line inside the fence only; a search that
+        // runs on to the next line break anywhere repeats for every fence.
+        const inner = source.slice(afterOpen, close);
+        const firstLineEnd = inner.indexOf("\n");
+        const code = firstLineEnd === -1 ? inner : inner.slice(firstLineEnd + 1);
         // The final line break stays outside so blank lines collapse as in prose.
         text += code.endsWith("\n") ? `${hold(code.slice(0, -1))}\n` : hold(code);
         pos = close + 3;
@@ -53,8 +55,11 @@ export function markdownToText(markdown) {
     text = text.replace(/!\[[^[\]]*\]\([^)[]+\)/g, "");
     text = text.replace(/\[([^[\]]+)\]\([^)[]+\)/g, "$1");
     text = text.replace(/^#{1,6}\s+/gm, "");
-    text = text.replace(/^[^\S\n]*[-*+]\s+/gm, "");
-    text = text.replace(/^[^\S\n]*\d+\.\s+/gm, "");
+    // CR, U+2028 and U+2029 each start a line and also count as leading
+    // whitespace, so a run of them would be rescanned from every position. The
+    // second alternative consumes a run that leads to no marker and puts it back.
+    text = text.replace(/^(?:[^\S\n]*[-*+]\s+|([^\S\n]+))/gm, "$1");
+    text = text.replace(/^(?:[^\S\n]*\d+\.\s+|([^\S\n]+))/gm, "$1");
     const restore = (value) => value.replace(/\0(\d+)\0/g, (_match, index) => restore(held[Number(index)]));
     return restore(normalizeWhitespace(text));
 }
@@ -218,7 +223,7 @@ export function createOmniRouteWebFetchProvider() {
                         body: {
                             url,
                             // OpenClaw exposes markdown/text only. Request markdown from
-                            // OmniRoute and use its public helper for plain-text projection.
+                            // OmniRoute and project plain text with `markdownToText` above.
                             format: "markdown",
                             // The OpenClaw contract has no metadata toggle, but it does accept
                             // a page title, so request metadata to preserve that overlap.
