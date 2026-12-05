@@ -210,6 +210,10 @@ describe("markdownToText", () => {
     expect(markdownToText("Intro\n\n- item")).toBe("Intro\n\nitem");
   });
 
+  it("keeps leading whitespace on lines without a list marker", () => {
+    expect(markdownToText("one\n\t- item\n\tplain")).toBe("one\nitem\n\tplain");
+  });
+
   it("drops input NUL characters without leaking held-code markers", () => {
     expect(markdownToText("a\0b `c`")).toBe("ab c");
     expect(markdownToText("`a ```b``` c`")).not.toContain("\0");
@@ -222,6 +226,9 @@ describe("markdownToText", () => {
     ["newline", (n: number) => "\n".repeat(n)],
     ["space", (n: number) => `${" ".repeat(n)}x`],
     ["indented newline", (n: number) => " \n".repeat(n)],
+    ["fence pair", (n: number) => "```x```".repeat(n)],
+    ["carriage return", (n: number) => `${"\r".repeat(n)}x`],
+    ["line separator", (n: number) => `${"\u2028".repeat(n)}x`],
   ])("runs in linear time on a long %s run", (_name, make) => {
     // Quadratic scanning of 400k characters takes minutes; linear takes milliseconds.
     const input = make(400_000);
