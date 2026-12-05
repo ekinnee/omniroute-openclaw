@@ -13,7 +13,7 @@ body:
     id: capability
     attributes:
       label: Requested capability
-      placeholder: "Image edits through the OpenClaw image-generation provider"
+      placeholder: "Audio and voice rows in the OpenClaw model catalog"
     validations:
       required: true
   - type: textarea
@@ -28,7 +28,7 @@ body:
     attributes:
       label: Proposed OmniRoute and OpenClaw API surface
       description: Name the verified OmniRoute endpoint and OpenClaw provider contract, if known.
-      placeholder: "POST /v1/images/edits; registerImageGenerationProvider edit mode"
+      placeholder: "GET /v1/models audio rows; registerModelCatalogProvider"
     validations:
       required: true
   - type: textarea

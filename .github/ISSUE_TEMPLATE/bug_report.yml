@@ -14,7 +14,7 @@ body:
     attributes:
       label: OmniRoute plugin version
       description: Include the installed ClawHub/package version or commit.
-      placeholder: "2.1.0"
+      placeholder: "4.0.2"
     validations:
       required: true
   - type: input
@@ -22,7 +22,7 @@ body:
     attributes:
       label: OpenClaw gateway version
       description: Output from `openclaw --version` or the Gateway status view.
-      placeholder: "2026.8.1"
+      placeholder: "2026.10.10"
     validations:
       required: true
   - type: input

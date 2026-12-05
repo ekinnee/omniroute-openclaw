@@ -13,6 +13,18 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   fences on one line, or with long runs of carriage returns or Unicode line
   separators. Such a page could block the Gateway's event loop for seconds. The
   extracted text is unchanged.
+- The README's image generation example sets `agents.defaults.mediaModels.image`.
+  It showed `agents.defaults.imageGenerationModel`, which OpenClaw `2026.10.10`
+  rejects.
+- The README and support roadmap no longer say the plugin rejects an
+  explicit-proxy target TLS override for batch transcription, which goes through
+  OpenClaw's transport. They now name web fetch among the requests the plugin
+  does reject.
+- Smaller documentation corrections: web search uses `POST /v1/search` only and
+  always sends `model: "auto"`; `OMNIROUTE_API_KEY` is not required when
+  OpenClaw already holds the key; the async embedding-batch contract is public
+  from the `2026.10.10` floor; and the OmniRoute link names its current
+  repository.
 
 ## [4.0.1] - 2026-12-04
 
