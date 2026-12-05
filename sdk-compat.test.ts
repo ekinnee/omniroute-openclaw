@@ -14,8 +14,7 @@ vi.mock("openclaw/plugin-sdk/provider-auth", async (importOriginal) => ({
   isProviderAuthProfileConfigured: sdk.profile,
   isProviderAuthProfileConfiguredAsync: sdk.profileAsync,
 }));
-vi.mock("openclaw/plugin-sdk/runtime-config-snapshot", async (importOriginal) => ({
-  ...await importOriginal<Record<string, unknown>>(),
+vi.mock("openclaw/plugin-sdk/runtime-config-snapshot", () => ({
   captureRuntimeConfigAsyncReader: sdk.capture,
 }));
 

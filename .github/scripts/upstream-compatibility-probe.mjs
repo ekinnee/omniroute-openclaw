@@ -145,9 +145,7 @@ async function runInstalledArtifact() {
   const requireFromProject = createRequire(resolve(projectRoot, "package.json"));
   const pluginPackagePath = requireFromProject.resolve(`${PLUGIN_PACKAGE_NAME}/package.json`);
   const pluginPackage = readJson(pluginPackagePath);
-  const expectedBuildVersion =
-    process.env.OPENCLAW_BUILD_VERSION ?? EXPECTED_COMPATIBILITY_FLOOR;
-  assertPackageCompatibilityMetadata(pluginPackage, expectedBuildVersion);
+  assertPackageCompatibilityMetadata(pluginPackage, EXPECTED_COMPATIBILITY_FLOOR);
   assertPluginManifest(dirname(pluginPackagePath));
 
   const openClawEntryPath = requireFromProject.resolve("openclaw");
@@ -272,7 +270,7 @@ async function runInstalledArtifact() {
     readiness[capability] = { absent: false, configured: true, legacy: true };
   }
   // Node delivers emitWarning asynchronously. Async readiness must avoid the
-  // deprecated provider/auth paths on hosts that supply the replacements.
+  // deprecated provider/auth paths.
   await new Promise((resolve) => setImmediate(resolve));
   assertEqual(warnings.filter((warning) =>
     ["DEP_PLUGIN_SDK", "DEP_SESSION_PERSISTENCE"].includes(warning.code),

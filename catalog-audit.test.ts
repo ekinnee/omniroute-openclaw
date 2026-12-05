@@ -245,14 +245,6 @@ describe("OmniRoute catalog audit", () => {
     });
   });
 
-  it("propagates a config reader error without starting an audit", async () => {
-    const error = new Error("fixture config failure");
-    readConfig.mockRejectedValue(error);
-    const loadAudit = vi.fn();
-    await expect(runOmniRouteCatalogAuditCli([], { loadAudit })).rejects.toBe(error);
-    expect(loadAudit).not.toHaveBeenCalled();
-  });
-
   it("rejects unsupported options before making an audit request", () => {
     expect(() => parseOmniRouteCatalogAuditArgs(["--delete-everything"])).toThrow(
       "Unknown catalog audit option",

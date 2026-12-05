@@ -15,9 +15,7 @@ import {
 } from "./models.js";
 import { resolveOmniRouteBaseUrl } from "./base-url.js";
 
-type VideoGenerationProvider = Parameters<OpenClawPluginApi["registerVideoGenerationProvider"]>[0] & {
-  isConfiguredAsync: typeof isOmniRouteConfiguredAsync;
-};
+type VideoGenerationProvider = Parameters<OpenClawPluginApi["registerVideoGenerationProvider"]>[0];
 type VideoGenerationRequest = Parameters<VideoGenerationProvider["generateVideo"]>[0];
 type VideoGenerationResult = Awaited<ReturnType<VideoGenerationProvider["generateVideo"]>>;
 type GeneratedVideoAsset = VideoGenerationResult["videos"][number];

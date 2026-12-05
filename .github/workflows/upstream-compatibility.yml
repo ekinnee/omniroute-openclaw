@@ -109,7 +109,6 @@ jobs:
           ./node_modules/.bin/omniroute-catalog-audit --help | grep -F "Usage: omniroute-catalog-audit"
           node "$GITHUB_WORKSPACE/.github/scripts/catalog-audit-config-fixture.mjs"
           export OPENCLAW_EXPECTED_VERSION="$EXPECTED_OPENCLAW_VERSION"
-          export OPENCLAW_BUILD_VERSION="2026.10.10"
           probe_output="$(node "$GITHUB_WORKSPACE/.github/scripts/upstream-compatibility-probe.mjs" --installed-artifact)"
           printf '%s\n' "$probe_output"
           probe_summary="$(

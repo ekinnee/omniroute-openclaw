@@ -746,11 +746,10 @@ export async function buildOmniRouteCatalog(
   } catch {
     // OpenClaw retains and retries an unavailable discovery outcome; the empty
     // providers projection publishes no fabricated provider.
-    const failed = {
+    return {
       providers: {},
-      outcomes: [{ provider: OMNIROUTE_PROVIDER_ID, status: "unavailable" as const }],
+      outcomes: [{ provider: OMNIROUTE_PROVIDER_ID, status: "unavailable" }],
     };
-    return failed;
   }
 }
 

@@ -1,6 +1,5 @@
 // OmniRoute speech provider using the public OpenClaw speech contract.
 import type { SpeechProviderPlugin } from "openclaw/plugin-sdk/core";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
 import { normalizeResolvedSecretInputString } from "openclaw/plugin-sdk/secret-input-runtime";
 import { isOmniRouteConfigured, isOmniRouteConfiguredAsync, resolveOmniRouteApiKey } from "./auth.js";
 import {
@@ -18,11 +17,7 @@ import {
   OMNIROUTE_PROVIDER_ID,
 } from "./models.js";
 
-type SpeechProvider = SpeechProviderPlugin;
-type AsyncSpeechProvider = SpeechProvider & {
-  isConfiguredAsync: (ctx: Parameters<SpeechProvider["isConfigured"]>[0]) => Promise<boolean>;
-};
-type SpeechRequest = Parameters<SpeechProvider["synthesize"]>[0];
+type SpeechRequest = Parameters<SpeechProviderPlugin["synthesize"]>[0];
 
 const DEFAULT_SPEECH_TIMEOUT_MS = 120_000;
 const DEFAULT_VOICE = "coral";
@@ -214,7 +209,7 @@ function fileExtension(format: SpeechResponseFormat): string {
   return `.${format}`;
 }
 
-export function buildOmniRouteSpeechProvider(): AsyncSpeechProvider {
+export function buildOmniRouteSpeechProvider(): SpeechProviderPlugin {
   return {
     id: OMNIROUTE_PROVIDER_ID,
     label: OMNIROUTE_LABEL,

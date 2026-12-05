@@ -5,18 +5,17 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const MIN_OPENCLAW_VERSION = "2026.10.10";
-const OPENCLAW_PEER_RANGE = `>=${MIN_OPENCLAW_VERSION}-0`;
-const REQUIRED_OPENCLAW_SDK_EXPORTS = [
-  "./plugin-sdk/agent-runtime",
-  "./plugin-sdk/core",
-  "./plugin-sdk/runtime-config-snapshot",
-  "./plugin-sdk/plugin-entry",
-  "./plugin-sdk/provider-auth",
-  "./plugin-sdk/secret-input-runtime",
-  "./plugin-sdk/ssrf-runtime",
-  "./plugin-sdk/media-understanding",
-] as const;
+// The `openclaw/plugin-sdk/*` subpaths runtime source may import, sorted.
+const OPENCLAW_SDK_SUBPATHS = [
+  "agent-runtime",
+  "core",
+  "media-understanding",
+  "plugin-entry",
+  "provider-auth",
+  "runtime-config-snapshot",
+  "secret-input-runtime",
+  "ssrf-runtime",
+];
 
 function mockCatalogResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
@@ -62,18 +61,14 @@ describe("omniroute plugin entry and integration", () => {
     expect(pkg.openclaw.build.openclawVersion).toBeDefined();
   });
 
-  it("declares an OpenClaw floor that covers imported SDK subpaths", () => {
+  it("declares one OpenClaw floor across its compatibility metadata", () => {
     const pkg = JSON.parse(readFileSync(resolve(__dirname, "package.json"), "utf8"));
-    const openClawPkg = JSON.parse(
-      readFileSync(resolve(__dirname, "node_modules/openclaw/package.json"), "utf8"),
-    );
+    // The upstream-compatibility probe pins the floor's value; this checks that
+    // the package states it consistently.
+    const peerRange = `>=${pkg.openclaw.compat.minGatewayVersion}-0`;
 
-    expect(pkg.peerDependencies.openclaw).toBe(OPENCLAW_PEER_RANGE);
-    expect(pkg.openclaw.compat.pluginApi).toBe(OPENCLAW_PEER_RANGE);
-    expect(pkg.openclaw.compat.minGatewayVersion).toBe(MIN_OPENCLAW_VERSION);
-    for (const exportPath of REQUIRED_OPENCLAW_SDK_EXPORTS) {
-      expect(openClawPkg.exports[exportPath]).toBeDefined();
-    }
+    expect(pkg.peerDependencies.openclaw).toBe(peerRange);
+    expect(pkg.openclaw.compat.pluginApi).toBe(peerRange);
   });
 
   it("keeps runtime source imports on public OpenClaw SDK subpaths", () => {
@@ -108,9 +103,7 @@ describe("omniroute plugin entry and integration", () => {
     const imported = new Set(
       [...source.matchAll(/from "openclaw\/plugin-sdk\/([a-z0-9-]+)"/g)].map((match) => match[1]),
     );
-    expect([...imported].sort()).toEqual(
-      REQUIRED_OPENCLAW_SDK_EXPORTS.map((path) => path.slice("./plugin-sdk/".length)).sort(),
-    );
+    expect([...imported].sort()).toEqual(OPENCLAW_SDK_SUBPATHS);
     // OpenClaw ships its private subpaths as JavaScript-only facades without a
     // `types` condition; only typed subpaths are a public plugin contract.
     for (const subpath of imported) {

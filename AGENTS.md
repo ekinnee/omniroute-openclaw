@@ -84,11 +84,19 @@ appears only outside isolation is not a regression in this change, but it can ex
 a defect in the installed release: before dismissing it, reproduce it with this
 checkout's manifest installed under the temporary state directory.
 
+For documentation-only changes, still run `git diff --check`. For this pair of instruction files, also verify the link rather than copying content:
+
+```bash
+test -f AGENTS.md
+test -L CLAUDE.md
+test "$(readlink CLAUDE.md)" = "AGENTS.md"
+```
+
 ### Raising the OpenClaw floor or adopting a new host release
 
 - Change the floor everywhere at once: `package.json` (peer range,
-  `openclaw.compat`, `openclaw.build`), `pnpm-lock.yaml`, the floor row and
-  `OPENCLAW_BUILD_VERSION` in `.github/workflows/upstream-compatibility.yml`, and
+  `openclaw.compat`, `openclaw.build`), `pnpm-lock.yaml`, the floor row in
+  `.github/workflows/upstream-compatibility.yml`, and
   `EXPECTED_COMPATIBILITY_FLOOR` in `.github/scripts/upstream-compatibility-probe.mjs`.
 - With a `>=X-0` peer range, pnpm's lowest-version resolution picks a prerelease of
   `X`. Pin the exact version, run `pnpm install --lockfile-only`, then restore the
@@ -100,19 +108,11 @@ checkout's manifest installed under the temporary state directory.
   At runtime these appear as `DEP_PLUGIN_SDK` warnings; in an isolated state
   directory, `openclaw status --usage --json` runs the usage hook.
 
-For documentation-only changes, still run `git diff --check`. For this pair of instruction files, also verify the link rather than copying content:
-
-```bash
-test -f AGENTS.md
-test -L CLAUDE.md
-test "$(readlink CLAUDE.md)" = "AGENTS.md"
-```
-
 ## Pull requests and releases
 
 Follow the pull-request template. State the user-visible effect, list the checks actually run, and explain any manifest or capability ownership change. Do not include credentials, private endpoints, or production-only data.
 
-Version changes, tags, GitHub Releases, and ClawHub publication are maintainer work. The normal publication path is a published GitHub release whose tag is `v<package version>`; contributors should not manually publish. Publishing a GitHub Release triggers the ClawHub workflow, which finishes at a protected `clawhub-production` environment that requires owner approval; approval alone does not guarantee a runner, so verify publication from the workflow/registry rather than assuming it.
+Version changes, tags, GitHub Releases, and ClawHub publication are maintainer work. The normal publication path is a published GitHub release whose tag is `v<package version>`; contributors should not manually publish. Publishing a GitHub Release triggers the ClawHub workflow, which finishes at a protected `clawhub-production` environment that requires owner approval; approval alone does not guarantee a runner.
 
 A release updates every release-owned file together: `package.json` (version),
 `README.md` (current-release line and GitHub Release link), `CHANGELOG.md` (dated

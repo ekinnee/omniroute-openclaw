@@ -16,9 +16,7 @@ import {
 } from "./models.js";
 import { resolveOmniRouteBaseUrl } from "./base-url.js";
 
-type MusicGenerationProvider = Parameters<OpenClawPluginApi["registerMusicGenerationProvider"]>[0] & {
-  isConfiguredAsync: typeof isOmniRouteConfiguredAsync;
-};
+type MusicGenerationProvider = Parameters<OpenClawPluginApi["registerMusicGenerationProvider"]>[0];
 type MusicGenerationRequest = Parameters<MusicGenerationProvider["generateMusic"]>[0];
 type MusicGenerationResult = Awaited<ReturnType<MusicGenerationProvider["generateMusic"]>>;
 type GeneratedMusicAsset = MusicGenerationResult["tracks"][number];
