@@ -1,12 +1,12 @@
 # OmniRoute OpenClaw Plugin Contributor Guide
 
-This repository ships `@ekinnee/omniroute-provider`, an OpenClaw provider plugin for OmniRoute chat, embeddings, image generation, video generation, web search, usage, and catalog auditing.
+This repository ships `@ekinnee/omniroute-provider`, an OpenClaw provider plugin for OmniRoute chat, embeddings, image generation, video generation, music generation, speech, batch audio transcription, web fetch, web search, usage, and catalog auditing.
 
 Use [README.md](README.md) for installation and user-facing configuration. This file explains how to make safe, reviewable repository changes.
 
 ## Fast setup
 
-- Use Node.js 24.x. CI currently uses Node 24.16.0.
+- Use Node.js 24.x. CI pins 24.16.0 in the test workflow and 24.22.1 in the compatibility workflow.
 - Use the package-manager version declared in `package.json` (currently pnpm 9.15.4).
 - Install dependencies with:
 
@@ -23,7 +23,9 @@ Use [README.md](README.md) for installation and user-facing configuration. This 
 - `models.ts` owns provider identity and shared model metadata constants.
 - `auth.ts`, `base-url.ts`, and `http.ts` resolve credentials, configuration, and transport behavior.
 - `provider-catalog.ts` owns live model discovery and catalog conversion.
-- `embedding-provider.ts`, `image-generation-provider.ts`, `video-generation-provider.ts`, `web-search-provider.ts`, and `usage.ts` implement their respective capabilities.
+- `embedding-provider.ts`, `image-generation-provider.ts`, `video-generation-provider.ts`, `music-generation-provider.ts`, `speech-provider.ts`, `audio-transcription-provider.ts`, `web-fetch-provider.ts`, `web-search-provider.ts`, and `usage.ts` implement their respective capabilities.
+- `onboard.ts` holds the API-key onboarding helpers, `provider-compat.ts` the provider-local compatibility hooks, and `catalog-vocabulary.ts` the catalog row vocabulary that discovery and the audit share.
+- `system-one-codec.ts` is a decision codec kept for preparation only; nothing registers it. See `docs/development/decision-provider-preparation.md`.
 - `catalog-audit*.ts` implements the read-only catalog-audit command.
 - `skills/` holds agent skills that OpenClaw loads through the manifest's
   `skills` entry; `package.json` `files` must keep shipping it.

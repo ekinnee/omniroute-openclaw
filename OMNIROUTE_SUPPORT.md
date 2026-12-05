@@ -8,7 +8,7 @@ OpenClaw's provider plugin guidance says provider plugins own model catalogs, au
 
 - Provider id: `omniroute`
 - Default base URL: `http://localhost:20128/v1`
-- Base URL precedence: an embedding `remote.baseUrl` override wins for that memory integration; otherwise an explicit non-default `models.providers.omniroute.baseUrl` wins, followed by `OMNIROUTE_BASE_URL`, then the localhost default. The same provider-wide rule applies to discovery, chat, image/video/music generation, speech, batch transcription, web search, usage, and the catalog audit.
+- Base URL precedence: an embedding `remote.baseUrl` override wins for that memory integration; otherwise an explicit non-default `models.providers.omniroute.baseUrl` wins, followed by `OMNIROUTE_BASE_URL`, then the localhost default. The same provider-wide rule applies to discovery, chat, image/video/music generation, speech, batch transcription, web fetch, web search, usage, and the catalog audit.
 - Auth: API key through `OMNIROUTE_API_KEY`
 - Text model API: `openai-completions`
 - Live chat model discovery: `GET /v1/models`
@@ -22,7 +22,7 @@ OpenClaw's provider plugin guidance says provider plugins own model catalogs, au
 - Speech provider: `omniroute`, backed by `POST /v1/audio/speech`
 - Web fetch provider: `omniroute`, backed by `POST /v1/web/fetch` with markdown extraction and bounded response handling
 - Batch audio transcription provider: `omniroute`, backed by multipart `POST /v1/audio/transcriptions`; batch REST only, not realtime
-- Web search provider: `omniroute`, backed by `GET/POST /v1/search`
+- Web search provider: `omniroute`, backed by `POST /v1/search`
 - Current plugin version: `4.0.1`
 - Current catalog capability: authenticated image, video, and music model rows
 
@@ -44,7 +44,7 @@ The packaged catalog audit reads the same OpenClaw config, agent-scoped credenti
 | `POST /v1/images/generations` | Image generation provider | ✅ Initial support |
 | `GET /api/usage/om-usage` | Provider usage snapshot (`usageProviders`) | ✅ Initial support when API-key usage visibility is enabled |
 | `POST /v1/images/edits` | Image editing | ✅ Supported with OmniRoute v3.8.11+ — one reference image with an edit-capable model; no masks or multiple references |
-| `GET/POST /v1/search` | Web search provider (`registerWebSearchProvider`) | ✅ Initial support |
+| `POST /v1/search` | Web search provider (`registerWebSearchProvider`) | ✅ Initial support |
 | `POST /v1/audio/speech` | Speech provider (`registerSpeechProvider`) | ✅ Initial support — explicit model, supported voice, and bounded standard output formats |
 | `POST /v1/web/fetch` | Web fetch provider (`registerWebFetchProvider`) | ✅ Initial support — public URL/extract-mode/max-character contract; provider selection, depth, selector wait, links, descriptions, and screenshots remain outside the current OpenClaw surface |
 | `POST /v1/audio/transcriptions` | Batch audio transcription (`registerMediaUnderstandingProvider`) | ✅ Initial support — explicit model, multipart upload, and bounded transcript validation; not realtime |
@@ -66,10 +66,10 @@ The packaged catalog audit reads the same OpenClaw config, agent-scoped credenti
 3. Project reasoning controls only from returned capability metadata. Normalize supported effort tiers conservatively; map an explicit off selection to `reasoning_effort: "none"`; do not infer temperature support or arbitrary provider-specific flags.
 4. ~~Add authenticated modality-specific catalog rows through `registerModelCatalogProvider`~~ ✅ Done for image/video/music: reuse one authenticated raw catalog fetch across chat and media projections, preserve model IDs and provider-reported capability data, and do not create fallback media models. Audio/voice remains a future owner-bounded addition.
 5. Keep embedding model handling explicit: filter `GET /v1/models` to embedding-capable rows, preserve ids exactly, include dimensionality in runtime/cache identity when OpenClaw provides it, and fail clearly when no embedding model is configured.
-6. After the public async embedding-batch contract ships in a stable OpenClaw release, add provider-owned `runtime.batchEmbed` handling for OmniRoute's `/v1/files` and `/v1/batches`. Preserve input order, honor host polling and timeout controls, and return `null` only when the host should use its existing inline fallback. Treat this as embedding-specific support, not a generic file/batch API.
+6. Add provider-owned `runtime.batchEmbed` handling for OmniRoute's `/v1/files` and `/v1/batches`. Preserve input order, honor host polling and timeout controls, and return `null` only when the host should use its existing inline fallback. Treat this as embedding-specific support, not a generic file/batch API. The public contract is available from the `2026.10.10` floor; the work is tracked in [#58](https://github.com/ekinnee/omniroute-openclaw/issues/58).
 7. Keep image generation explicit: filter `GET /v1/models` to image-capable rows, preserve ids exactly, and pass size/count through to `/v1/images/generations`.
 8. ~~Add image edits~~ ✅ Done for OmniRoute v3.8.11 and newer: send one reference image as a JSON data URL to `/v1/images/edits`. Require an explicitly selected edit-capable OmniRoute model; masks and multiple reference images remain unsupported.
-9. ~~Add web search support~~ ✅ Done: map OpenClaw's `registerWebSearchProvider` contract to OmniRoute's `GET/POST /v1/search`, preserve auth/base URL behavior, and keep response projection inside this plugin.
+9. ~~Add web search support~~ ✅ Done: map OpenClaw's `registerWebSearchProvider` contract to OmniRoute's `POST /v1/search`, preserve auth/base URL behavior, and keep response projection inside this plugin.
 10. ~~Add batch transcription (STT)~~ ✅ Done: register via `registerMediaUnderstandingProvider`, map explicitly selected models to OmniRoute's multipart `POST /v1/audio/transcriptions`, preserve upload metadata through OpenClaw's public helper, and validate bounded transcript/error responses. This remains batch REST transcription, not realtime.
 11. ~~Add speech (TTS): register via `registerSpeechProvider`, mapping to OmniRoute's `POST /v1/audio/speech`.~~ ✅ Done: explicit model selection, supported OpenAI-compatible voices/formats, guarded transport, and bounded response validation.
 12. ~~Add web fetch~~ ✅ Done: register via `registerWebFetchProvider`, request OmniRoute markdown with metadata, project text mode through a plugin-local Markdown-to-text conversion adapted from OpenClaw 2026.7.1's that keeps code verbatim, preserve standard result fields, and reject blocked target hostnames before forwarding. Provider selection, depth, selector wait, links, descriptions, and screenshots remain deferred until the host contract exposes them.
@@ -107,7 +107,7 @@ The packaged catalog audit reads the same OpenClaw config, agent-scoped credenti
   helpers, which still call them, and speech's hook is still required on
   `2026.10.10`. OpenClaw's published retirement schedule removes those helpers
   and hooks in its first January 2027 stable release.
-- Plugin-owned guarded requests reject target `request.tls` overrides combined with `request.proxy.mode: "explicit-proxy"`. The guarded explicit-proxy policy in OpenClaw 2026.10.10 through 2026.12.2 has no independent target TLS field. Full support needs a public SDK contract. This limitation applies to discovery, catalog audit, same-origin embeddings, image/video/music generation, same-origin speech, batch transcription, web fetch, and web search; a different-origin endpoint receives no target TLS, so the check does not apply to it. Direct and environment-proxy transports support target TLS overrides on those paths.
+- Plugin-owned guarded requests reject target `request.tls` overrides combined with `request.proxy.mode: "explicit-proxy"`. The guarded explicit-proxy policy in OpenClaw 2026.10.10 through 2026.12.2 has no independent target TLS field. Full support needs a public SDK contract. This limitation applies to discovery, catalog audit, same-origin embeddings, image/video/music generation, same-origin speech, web fetch, and web search; a different-origin endpoint receives no target TLS, so the check does not apply to it. Batch transcription goes through OpenClaw's transcription helper and transport, which the plugin's check does not cover. Direct and environment-proxy transports support target TLS overrides on those paths.
 - Web fetch is bounded by the plugin's guarded transport and rejects private, loopback, and other special-use target hostnames before forwarding. OpenClaw owns `maxChars` normalization and preserves only the standard text, final URL, content type, status, title, extractor, and truncation fields; OmniRoute's provider, depth, selector-wait, link, description, and screenshot fields therefore remain intentionally unprojected.
 - OmniRoute accepts standard bearer API keys and also URL token compatibility modes, but this plugin should prefer bearer auth through OpenClaw's provider credential handling.
 - `auto` is not special to this plugin. It is available only when the authenticated OmniRoute catalog advertises it, just like every other model or combo.
@@ -122,11 +122,11 @@ The packaged catalog audit reads the same OpenClaw config, agent-scoped credenti
 - OmniRoute's `/v1/models` includes chat, embedding, image, rerank, audio, moderation, video, music, and combo rows. The current text provider filters that source to chat-capable rows, the embedding provider filters it to embedding-capable rows, and the image generation provider filters it to image-capable rows; future catalog capability providers must filter the same source by their own endpoint capability. Speech synthesis and batch transcription currently require explicitly configured models rather than a synthetic audio catalog projection.
 - Base URL precedence should remain consistent for local, remote, Docker, and cloud-hosted OmniRoute instances.
 - Live discovery should be auth-gated and cached by normalized base URL, auth profile, and a non-reversible fingerprint of the effective discovery credential. There is no static model fallback for offline picker surfaces.
-- The plugin composes its companion capability providers (embeddings, image generation, speech, batch transcription, web search, video generation, and music generation) through the `register` hook of `definePluginEntry`; future capabilities with existing SDK registration points can register the same way, and a different entry helper is only worth revisiting if a future capability requires custom registration flow.
+- The plugin composes its companion capability providers (embeddings, image generation, speech, batch transcription, web search, web fetch, video generation, and music generation) through the `register` hook of `definePluginEntry`; future capabilities with existing SDK registration points can register the same way, and a different entry helper is only worth revisiting if a future capability requires custom registration flow.
 
 ## Decision models: preparation only
 
 An internal System One codec and deterministic tests are prepared for Jev-style
 decisions. No decision provider or model catalog is registered. Activation awaits
 upstream protocol/discovery agreement and a compatible host transport contract;
-see [the preparation record](docs/development/decision-provider-preparation.md).
+see [the preparation record](https://github.com/ekinnee/omniroute-openclaw/blob/main/docs/development/decision-provider-preparation.md).
