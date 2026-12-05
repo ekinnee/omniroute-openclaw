@@ -7,6 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- Web fetch `text` extraction runs in linear time on pages with many code
+  fences on one line, or with long runs of carriage returns or Unicode line
+  separators. Such a page could block the Gateway's event loop for seconds. The
+  extracted text is unchanged.
+
 ## [4.0.1] - 2026-12-04
 
 ### Fixed
