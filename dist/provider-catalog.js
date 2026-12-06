@@ -180,6 +180,7 @@ function buildOmniRouteModelFromCatalogEntry(entry) {
                 }
                 : {}),
             supportsUsageInStreaming: true,
+            supportsPromptCacheKey: true,
             supportsTools: readCapabilityBoolean(entry, "tool_calling"),
         },
     };

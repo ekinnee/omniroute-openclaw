@@ -331,7 +331,7 @@ describe("OmniRoute provider catalog", () => {
     { advertised: true, expected: true },
     { advertised: undefined, expected: undefined },
     { advertised: "false", expected: undefined },
-  ])("preserves tool support $advertised through the completions transport", async ({ advertised, expected }) => {
+  ])("preserves tool support $advertised and the prompt cache key through the completions transport", async ({ advertised, expected }) => {
     const { fetchOmniRouteChatModels } = await import("./provider-catalog.js");
     const { buildOpenAICompletionsParams } = await import(
       "openclaw/plugin-sdk/provider-transport-runtime"
@@ -362,8 +362,10 @@ describe("OmniRoute provider catalog", () => {
         description: "A fixture tool",
         parameters: { type: "object", properties: {} },
       }],
-    }, {});
+    }, { promptCacheKey: "fixture-session:0", cacheRetention: "short" });
 
+    expect(catalogModel.compat?.supportsPromptCacheKey).toBe(true);
+    expect(payload.prompt_cache_key).toBe("fixture-session:0");
     expect(catalogModel.compat?.supportsTools).toBe(expected);
     if (expected === false) {
       expect(payload.tools).toBeUndefined();
