@@ -319,6 +319,7 @@ function buildOmniRouteModelFromCatalogEntry(entry: OmniRouteModelEntry) {
           }
         : {}),
       supportsUsageInStreaming: true,
+      supportsPromptCacheKey: true,
       supportsTools: readCapabilityBoolean(entry, "tool_calling"),
     },
   };

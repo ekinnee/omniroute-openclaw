@@ -335,6 +335,14 @@ review.
 13. **Web fetch** — Fetch requests use OmniRoute's `POST /v1/web/fetch` endpoint with markdown extraction and metadata enabled. The adapter preserves the public OpenClaw result fields and does not implement a second provider fallback policy.
 14. **Provider quota usage** — OpenClaw status and usage views can read OmniRoute's credential-scoped cached quota snapshot from `GET /api/usage/om-usage?format=json`. Enable usage visibility for that OmniRoute API key; a key without that permission reports an explicit unavailable status and never exposes other gateway connections.
 
+Live OmniRoute chat models opt in to OpenClaw's stable per-session
+`prompt_cache_key`. This also makes them eligible for tool-result pruning when
+`agents.defaults.contextPruning.mode` is set to `"cache-ttl"`. With
+`cacheRetention: "long"`, OpenClaw requests extended cache retention using the
+lifetime field it selects for the model ID. To omit the key and lifetime fields
+for a model, set
+`agents.defaults.models["omniroute/<model-id>"].params.cacheRetention` to `"none"`.
+
 Usage windows use raw consumption from the gateway-selected connection, without
 combining other connections or applying quota cutoffs. Valid quota labels and
 reset times are preserved; malformed or unlimited windows are omitted, and
