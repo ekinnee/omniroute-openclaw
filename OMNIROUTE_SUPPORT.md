@@ -95,6 +95,10 @@ The packaged catalog audit reads the same OpenClaw config, agent-scoped credenti
   `responses` endpoint token and keep their actual limits and capabilities.
   Requests still use OmniRoute's translating `/v1/chat/completions` endpoint;
   this does not add native Responses or Decisions transport.
+- Live chat models declare `compat.supportsPromptCacheKey: true`, enabling
+  OpenClaw's per-session cache key and eligibility for `cache-ttl` tool-result
+  pruning. OpenClaw can send a lifetime field with `cacheRetention: "long"`.
+  Set the model's `params.cacheRetention` to `"none"` to omit both request fields.
 - Failed chat discovery returns an `unavailable` outcome for OpenClaw to retain
   and retry through its existing catalog owner, and no fabricated provider.
   Missing auth and successful empty listings remain distinct from failures.
