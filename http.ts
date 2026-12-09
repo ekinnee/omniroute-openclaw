@@ -155,6 +155,12 @@ export function withRedirectScopedDispatcher(options: GuardedFetchOptions): Guar
   };
 }
 
+/**
+ * Apply an explicitly selected auth override. An override that resolves to no
+ * credential is an error: falling back would send the provider API key the
+ * override replaces. OpenClaw 2026.11.5 and later apply the same rule to their
+ * own provider requests; the 2026.10.10 floor still drops such an override.
+ */
 function applyRequestAuth(headers: Headers, request: ProviderRequest | undefined): void {
   const auth = request?.auth;
   if (!auth || typeof auth !== "object" || Array.isArray(auth)) {
@@ -162,19 +168,24 @@ function applyRequestAuth(headers: Headers, request: ProviderRequest | undefined
   }
   if (auth.mode === "authorization-bearer") {
     const token = resolveSecretInput(auth.token, "models.providers.omniroute.request.auth.token");
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
+    if (!token) {
+      throw new Error("models.providers.omniroute.request.auth.token must resolve to a non-empty credential");
     }
+    headers.set("Authorization", `Bearer ${token}`);
     return;
   }
   if (auth.mode === "header") {
     const name = typeof auth.headerName === "string" ? auth.headerName.trim() : "";
     const value = resolveSecretInput(auth.value, "models.providers.omniroute.request.auth.value");
     const prefix = typeof auth.prefix === "string" ? auth.prefix : "";
-    if (name && value) {
-      headers.delete("Authorization");
-      headers.set(name, `${prefix}${value}`);
+    if (!name) {
+      throw new Error("models.providers.omniroute.request.auth.headerName must be a non-empty header name");
     }
+    if (!value) {
+      throw new Error("models.providers.omniroute.request.auth.value must resolve to a non-empty credential");
+    }
+    headers.delete("Authorization");
+    headers.set(name, `${prefix}${value}`);
   }
 }
 
@@ -286,6 +297,7 @@ export async function getOmniRouteJson(params: {
   headers?: HeadersInit;
   signal?: AbortSignal;
   timeoutMs?: number;
+  maxRedirects?: number;
   ssrfPolicy?: SsrFPolicy;
   dispatcherPolicy?: DispatcherPolicy;
 }): Promise<{ response: Response; release: () => Promise<void> }> {
@@ -295,6 +307,7 @@ export async function getOmniRouteJson(params: {
       method: "GET",
       headers: params.headers,
     },
+    ...(params.maxRedirects !== undefined ? { maxRedirects: params.maxRedirects } : {}),
     timeoutMs: params.timeoutMs,
     signal: params.signal,
     policy: params.ssrfPolicy,

@@ -34,6 +34,23 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   bidirectional, and line-separator characters as visible `\uXXXX` escapes
   instead of passing them to the terminal
   ([PR #132](https://github.com/ekinnee/omniroute-openclaw/pull/132)).
+- Usage reporting uses the provider's `request` headers, auth, proxy, TLS, and
+  private-network settings, so a configured replacement credential is sent
+  instead of the OmniRoute API key. It no longer uses OpenClaw's
+  environment-proxy fetch: a host that reaches OmniRoute only through
+  `HTTPS_PROXY` sets `models.providers.omniroute.request.proxy.mode` to
+  `"env-proxy"`, as plugin discovery already requires. As with discovery, the
+  Gateway must still resolve the OmniRoute hostname itself
+  ([PR #128](https://github.com/ekinnee/omniroute-openclaw/pull/128)).
+- Usage reporting no longer follows redirects from the gateway, so a gateway
+  cannot send the usage request to another address
+  ([PR #128](https://github.com/ekinnee/omniroute-openclaw/pull/128)).
+- An explicitly selected `request.auth` override that resolves to an empty
+  credential is an error for every plugin-owned request, instead of falling
+  back to the OmniRoute API key. OpenClaw 2026.11.5 and later do the same for
+  chat; on older hosts, OpenClaw's own chat transport still drops the
+  override and sends the API key
+  ([PR #128](https://github.com/ekinnee/omniroute-openclaw/pull/128)).
 
 ## [4.0.2] - 2026-12-05
 

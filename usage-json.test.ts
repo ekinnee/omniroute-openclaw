@@ -1,19 +1,22 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchOmniRouteUsage } from "./usage.js";
 
 function fetchSnapshot(response: Response) {
-  const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(response);
+  const fetchFn = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response);
   return { fetchFn, result: fetchOmniRouteUsage({ config: {}, env: {}, token: "fixture-key", timeoutMs: 50, fetchFn } as never) };
 }
 function json(provider: unknown, extra = {}) { return Response.json({ allowed: true, provider, ...extra }); }
 
 describe("structured usage", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("reports raw selected quota60 rather than cutoff-adjusted text80 and never aggregates connections", async () => {
     const { fetchFn, result } = fetchSnapshot(json({ quotas: { session: { usedPercentage: 60 } }, quotaWindowThresholds: { session: 25 } },
       { personal: { daily: 99 }, providers: [{ quotas: { session: { usedPercentage: 99 } } }] }));
     expect((await result).windows).toEqual([{ label: "session", usedPercent: 60 }]);
     expect(fetchFn).toHaveBeenCalledOnce();
-    expect(fetchFn).toHaveBeenCalledWith("http://localhost:20128/api/usage/om-usage?format=json", expect.objectContaining({ headers: { Accept: "application/json", Authorization: "Bearer fixture-key" } }));
+    expect(fetchFn).toHaveBeenCalledWith("http://localhost:20128/api/usage/om-usage?format=json", expect.objectContaining({ method: "GET" }));
+    expect(new Headers(fetchFn.mock.calls[0]?.[1]?.headers).get("Authorization")).toBe("Bearer fixture-key");
     const legacy = await fetchSnapshot(new Response("Provider quota\nSession\n20% left")).result;
     expect(legacy.windows).toEqual([{ label: "Session", usedPercent: 80 }]);
   });
