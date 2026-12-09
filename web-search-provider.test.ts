@@ -309,7 +309,7 @@ describe("OmniRoute web search provider", () => {
     expect(requestBody).not.toHaveProperty("freshness");
   });
 
-  it("rejects responses above the effective requested result limit before projection", async () => {
+  it("rejects responses above the effective requested result limit", async () => {
     authMock.resolveOmniRouteApiKey.mockResolvedValue("request-key");
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({
