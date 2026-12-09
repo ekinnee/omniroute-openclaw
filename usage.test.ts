@@ -125,6 +125,37 @@ describe("OmniRoute usage reporting", () => {
     expect(snapshot.summary).toContain("Provider quota");
   });
 
+  it("visibly escapes terminal controls while preserving summary line feeds", async () => {
+    const text = [
+      "Provider quota",
+      "Session",
+      "20% left",
+      "通常\u001b]0;spoofed\u0007",
+      "controls:\u0000\u0009\u000d\u007f\u0085\u009b\u009d\u009c\u202e\u2066",
+      // Interior separators: trim() removes trailing ones before display.
+      "separators:\u2028\u2029 end",
+    ].join("\n");
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(text));
+
+    const snapshot = await fetchOmniRouteUsage({
+      config: {},
+      env: {},
+      token: "usage-key",
+      timeoutMs: 5_000,
+      fetchFn,
+    } as never);
+
+    expect(snapshot.windows).toEqual([{ label: "Session", usedPercent: 80 }]);
+    expect(snapshot.summary).toBe([
+      "Provider quota",
+      "Session",
+      "20% left",
+      "通常\\u001b]0;spoofed\\u0007",
+      "controls:\\u0000\\u0009\\u000d\\u007f\\u0085\\u009b\\u009d\\u009c\\u202e\\u2066",
+      "separators:\\u2028\\u2029 end",
+    ].join("\n"));
+  });
+
   it("reports disabled key usage as an explicit provider error", async () => {
     const snapshot = await fetchOmniRouteUsage({
       config: {},

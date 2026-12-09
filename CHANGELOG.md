@@ -30,6 +30,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Web search rejects a gateway response that returns more results than it
   requested, instead of converting every entry
   ([PR #129](https://github.com/ekinnee/omniroute-openclaw/pull/129)).
+- Usage labels and summaries from the gateway show terminal control,
+  bidirectional, and line-separator characters as visible `\uXXXX` escapes
+  instead of passing them to the terminal
+  ([PR #132](https://github.com/ekinnee/omniroute-openclaw/pull/132)).
 
 ## [4.0.2] - 2026-12-05
 

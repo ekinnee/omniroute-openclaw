@@ -32,6 +32,28 @@ describe("structured usage", () => {
       { label: "remaining", usedPercent: 90 }, { label: "over", usedPercent: 100 },
     ]);
   });
+  it("visibly escapes terminal controls in structured quota labels", async () => {
+    const label = "通常\n\u001b]0;spoofed\u0007\u009b31m\u009d8;;link\u009c\u202eRTL\u2066";
+    const response = json({ quotas: { [label]: { usedPercentage: 25 } } });
+
+    expect((await fetchSnapshot(response).result).windows).toEqual([{
+      label: "通常\\u000a\\u001b]0;spoofed\\u0007\\u009b31m\\u009d8;;link\\u009c\\u202eRTL\\u2066",
+      usedPercent: 25,
+    }]);
+  });
+  it("escapes each boundary of the unsafe character ranges and keeps their neighbors", async () => {
+    const escaped = [0x0000, 0x001f, 0x007f, 0x009f, 0x061c, 0x200e, 0x200f, 0x2028, 0x202e, 0x2066, 0x2069];
+    const kept = [0x0020, 0x007e, 0x00a0, 0x061b, 0x200d, 0x2010, 0x2027, 0x202f, 0x2065, 0x206a];
+    const label = (code: number) => `q${String.fromCharCode(code)}`;
+    const quotas = Object.fromEntries([...escaped, ...kept].map(code => [label(code), { usedPercentage: 1 }]));
+
+    const labels = (await fetchSnapshot(json({ quotas })).result).windows.map(window => window.label);
+
+    expect(labels).toEqual([
+      ...escaped.map(code => `q\\u${code.toString(16).padStart(4, "0")}`),
+      ...kept.map(label),
+    ]);
+  });
   it.each([null, undefined, {}, { quotas: {} }, { quotas: { bad: { used: 1, total: 0 } } }])("does not invent selected usage from %j", async (provider) => {
     const result = await fetchSnapshot(json(provider, { providers: [{ quotas: { session: { usedPercentage: 50 } } }] })).result;
     expect(result.windows).toEqual([]);
