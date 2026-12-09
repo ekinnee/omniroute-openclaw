@@ -63,6 +63,7 @@ export declare function getOmniRouteJson(params: {
     headers?: HeadersInit;
     signal?: AbortSignal;
     timeoutMs?: number;
+    maxRedirects?: number;
     ssrfPolicy?: SsrFPolicy;
     dispatcherPolicy?: DispatcherPolicy;
 }): Promise<{

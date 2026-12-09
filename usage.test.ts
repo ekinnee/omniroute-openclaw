@@ -21,7 +21,9 @@ describe("OmniRoute usage reporting", () => {
   });
 
   it("uses OMNIROUTE_BASE_URL when provider config only has the public default", async () => {
-    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response("Provider quota", { status: 200 }));
+    const fetchFn = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("Provider quota", { status: 200 }),
+    );
 
     await fetchOmniRouteUsage({
       config: {
@@ -33,12 +35,133 @@ describe("OmniRoute usage reporting", () => {
       fetchFn,
     } as never);
 
-    expect(fetchFn).toHaveBeenCalledWith("https://environment.example/api/usage/om-usage?format=json", {
-      headers: {
-        Accept: "application/json",
-        Authorization: "Bearer usage-key",
+    expect(fetchFn).toHaveBeenCalledWith(
+      "https://environment.example/api/usage/om-usage?format=json",
+      expect.objectContaining({ method: "GET" }),
+    );
+    const headers = new Headers(fetchFn.mock.calls[0]?.[1]?.headers);
+    expect(headers.get("Accept")).toBe("application/json");
+    expect(headers.get("Authorization")).toBe("Bearer usage-key");
+  });
+
+  it("applies replacement authentication to usage without disclosing the provider key", async () => {
+    const fetchFn = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ allowed: true, provider: { quotas: { session: { usedPercentage: 25 } } } }),
+    );
+
+    const snapshot = await fetchOmniRouteUsage({
+      config: {
+        models: {
+          providers: {
+            omniroute: {
+              baseUrl: "https://gateway.example/v1",
+              request: {
+                headers: { "X-Trace": "usage-trace" },
+                auth: {
+                  mode: "header",
+                  headerName: "X-Gateway-Token",
+                  prefix: "Token ",
+                  value: "gateway-secret",
+                },
+              },
+            },
+          },
+        },
       },
-      signal: expect.any(AbortSignal),
+      env: {},
+      token: "provider-secret",
+      timeoutMs: 5_000,
+      fetchFn,
+    } as never);
+
+    const request = fetchFn.mock.calls[0]?.[1];
+    const headers = new Headers(request?.headers);
+    expect(request).toMatchObject({ method: "GET", redirect: "manual" });
+    expect(headers.get("X-Trace")).toBe("usage-trace");
+    expect(headers.get("X-Gateway-Token")).toBe("Token gateway-secret");
+    expect(headers.get("Authorization")).toBeNull();
+    expect([...headers.values()]).not.toContain("provider-secret");
+    expect(snapshot.windows).toEqual([{ label: "session", usedPercent: 25 }]);
+  });
+
+  it("sends no usage request when a selected auth override resolves to no credential", async () => {
+    const fetchFn = vi.spyOn(globalThis, "fetch");
+
+    const snapshot = await fetchOmniRouteUsage({
+      config: {
+        models: {
+          providers: {
+            omniroute: {
+              baseUrl: "https://gateway.example/v1",
+              request: { auth: { mode: "header", headerName: "X-Gateway-Token", value: "   " } },
+            },
+          },
+        },
+      },
+      env: {},
+      token: "provider-secret",
+      timeoutMs: 5_000,
+      fetchFn,
+    } as never);
+
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(snapshot).toEqual({
+      provider: "omniroute",
+      displayName: "OmniRoute",
+      windows: [],
+      error: "OmniRoute usage request configuration is invalid; " +
+        "check models.providers.omniroute.request",
+    });
+  });
+
+  it("does not echo a rejected request header value into the usage snapshot", async () => {
+    const fetchFn = vi.spyOn(globalThis, "fetch");
+
+    const snapshot = await fetchOmniRouteUsage({
+      config: {
+        models: {
+          providers: {
+            omniroute: {
+              baseUrl: "https://gateway.example/v1",
+              request: { headers: { "X-Gateway-Token": "sk-fixture-secret\nx" } },
+            },
+          },
+        },
+      },
+      env: {},
+      token: "provider-secret",
+      timeoutMs: 5_000,
+      fetchFn,
+    } as never);
+
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(snapshot.error).toBe(
+      "OmniRoute usage request configuration is invalid; check models.providers.omniroute.request",
+    );
+    expect(JSON.stringify(snapshot)).not.toContain("sk-fixture-secret");
+  });
+
+  it("cancels the usage request when the host signal aborts", async () => {
+    const controller = new AbortController();
+    const fetchFn = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+      }));
+
+    const pending = fetchOmniRouteUsage({
+      config: {},
+      env: {},
+      token: "usage-key",
+      timeoutMs: 60_000,
+      signal: controller.signal,
+      fetchFn,
+    } as never);
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledOnce());
+    controller.abort();
+
+    await expect(pending).resolves.toMatchObject({
+      windows: [],
+      error: "OmniRoute usage endpoint is unavailable",
     });
   });
 
@@ -78,7 +201,7 @@ describe("OmniRoute usage reporting", () => {
   });
 
   it("normalizes only provider-scoped cached Session and Weekly quota windows", async () => {
-    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+    const fetchFn = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         [
           "Personal quota",
@@ -107,13 +230,13 @@ describe("OmniRoute usage reporting", () => {
       fetchFn,
     } as never);
 
-    expect(fetchFn).toHaveBeenCalledWith("https://omniroute.example/api/usage/om-usage?format=json", {
-      headers: {
-        Accept: "application/json",
-        Authorization: "Bearer usage-key",
-      },
-      signal: expect.any(AbortSignal),
-    });
+    expect(fetchFn).toHaveBeenCalledWith(
+      "https://omniroute.example/api/usage/om-usage?format=json",
+      expect.objectContaining({ method: "GET" }),
+    );
+    const headers = new Headers(fetchFn.mock.calls[0]?.[1]?.headers);
+    expect(headers.get("Accept")).toBe("application/json");
+    expect(headers.get("Authorization")).toBe("Bearer usage-key");
     expect(snapshot).toMatchObject({
       provider: "omniroute",
       displayName: "OmniRoute",
@@ -125,13 +248,72 @@ describe("OmniRoute usage reporting", () => {
     expect(snapshot.summary).toContain("Provider quota");
   });
 
+  it("visibly escapes terminal controls while preserving summary line feeds", async () => {
+    const text = [
+      "Provider quota",
+      "Session",
+      "20% left",
+      "通常\u001b]0;spoofed\u0007",
+      "controls:\u0000\u0009\u000d\u007f\u0085\u009b\u009d\u009c\u202e\u2066",
+      // Interior separators: trim() removes trailing ones before display.
+      "separators:\u2028\u2029 end",
+    ].join("\n");
+    const fetchFn = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(text));
+
+    const snapshot = await fetchOmniRouteUsage({
+      config: {},
+      env: {},
+      token: "usage-key",
+      timeoutMs: 5_000,
+      fetchFn,
+    } as never);
+
+    expect(snapshot.windows).toEqual([{ label: "Session", usedPercent: 80 }]);
+    expect(snapshot.summary).toBe([
+      "Provider quota",
+      "Session",
+      "20% left",
+      "通常\\u001b]0;spoofed\\u0007",
+      "controls:\\u0000\\u0009\\u000d\\u007f\\u0085\\u009b\\u009d\\u009c\\u202e\\u2066",
+      "separators:\\u2028\\u2029 end",
+    ].join("\n"));
+  });
+
+
+  it.each([301, 302, 303, 307, 308])("refuses gateway redirects and reports HTTP %i", async (status) => {
+    const fetchFn = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status, headers: { Location: "http://127.0.0.1/internal" } }),
+    );
+
+    const snapshot = await fetchOmniRouteUsage({
+      config: {
+        models: { providers: { omniroute: { baseUrl: "https://omniroute.example/v1" } } },
+      },
+      env: {},
+      token: "usage-key",
+      timeoutMs: 5_000,
+      fetchFn,
+    } as never);
+
+    expect(fetchFn).toHaveBeenCalledOnce();
+    expect(fetchFn.mock.calls[0]?.[0]).toBe("https://omniroute.example/api/usage/om-usage?format=json");
+    expect(snapshot).toEqual({
+      provider: "omniroute",
+      displayName: "OmniRoute",
+      windows: [],
+      error: `OmniRoute usage endpoint returned HTTP ${status}`,
+    });
+  });
+
   it("reports disabled key usage as an explicit provider error", async () => {
     const snapshot = await fetchOmniRouteUsage({
       config: {},
       env: {},
       token: "usage-key",
       timeoutMs: 5_000,
-      fetchFn: vi.fn<typeof fetch>().mockResolvedValue(new Response("denied", { status: 403 })),
+      fetchFn: vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response("denied", { status: 403 }),
+      ),
     } as never);
 
     expect(snapshot).toEqual({
@@ -162,7 +344,9 @@ describe("OmniRoute usage reporting", () => {
       env: {},
       token: "usage-key",
       timeoutMs: 5_000,
-      fetchFn: vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status: 200 })),
+      fetchFn: vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(body, { status: 200 }),
+      ),
     } as never);
 
     expect(snapshot).toEqual({
@@ -184,7 +368,7 @@ describe("OmniRoute usage reporting", () => {
       env: {},
       token: "usage-key",
       timeoutMs: 50,
-      fetchFn: vi.fn<typeof fetch>().mockResolvedValue(new Response(body)),
+      fetchFn: vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body)),
     } as never);
 
     await vi.advanceTimersByTimeAsync(50);
@@ -208,7 +392,7 @@ describe("OmniRoute usage reporting", () => {
       env: {},
       token: "usage-key",
       timeoutMs: 5_000,
-      fetchFn: vi.fn<typeof fetch>().mockResolvedValue(new Response(text)),
+      fetchFn: vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(text)),
     } as never);
 
     expect(snapshot).toEqual({
@@ -233,7 +417,9 @@ describe("OmniRoute usage reporting", () => {
       env: {},
       token: "usage-key",
       timeoutMs: 5_000,
-      fetchFn: vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status: 200 })),
+      fetchFn: vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(body, { status: 200 }),
+      ),
     } as never);
 
     expect(snapshot).toEqual({

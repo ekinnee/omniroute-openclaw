@@ -1,19 +1,22 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchOmniRouteUsage } from "./usage.js";
 
 function fetchSnapshot(response: Response) {
-  const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(response);
+  const fetchFn = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response);
   return { fetchFn, result: fetchOmniRouteUsage({ config: {}, env: {}, token: "fixture-key", timeoutMs: 50, fetchFn } as never) };
 }
 function json(provider: unknown, extra = {}) { return Response.json({ allowed: true, provider, ...extra }); }
 
 describe("structured usage", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("reports raw selected quota60 rather than cutoff-adjusted text80 and never aggregates connections", async () => {
     const { fetchFn, result } = fetchSnapshot(json({ quotas: { session: { usedPercentage: 60 } }, quotaWindowThresholds: { session: 25 } },
       { personal: { daily: 99 }, providers: [{ quotas: { session: { usedPercentage: 99 } } }] }));
     expect((await result).windows).toEqual([{ label: "session", usedPercent: 60 }]);
     expect(fetchFn).toHaveBeenCalledOnce();
-    expect(fetchFn).toHaveBeenCalledWith("http://localhost:20128/api/usage/om-usage?format=json", expect.objectContaining({ headers: { Accept: "application/json", Authorization: "Bearer fixture-key" } }));
+    expect(fetchFn).toHaveBeenCalledWith("http://localhost:20128/api/usage/om-usage?format=json", expect.objectContaining({ method: "GET" }));
+    expect(new Headers(fetchFn.mock.calls[0]?.[1]?.headers).get("Authorization")).toBe("Bearer fixture-key");
     const legacy = await fetchSnapshot(new Response("Provider quota\nSession\n20% left")).result;
     expect(legacy.windows).toEqual([{ label: "Session", usedPercent: 80 }]);
   });
@@ -30,6 +33,28 @@ describe("structured usage", () => {
       { label: "monthly credits", usedPercent: 30, resetAt: Date.parse("2026-12-01T00:00:00Z") },
       { label: "weekly", usedPercent: 25 }, { label: "legacy", usedPercent: 12 },
       { label: "remaining", usedPercent: 90 }, { label: "over", usedPercent: 100 },
+    ]);
+  });
+  it("visibly escapes terminal controls in structured quota labels", async () => {
+    const label = "通常\n\u001b]0;spoofed\u0007\u009b31m\u009d8;;link\u009c\u202eRTL\u2066";
+    const response = json({ quotas: { [label]: { usedPercentage: 25 } } });
+
+    expect((await fetchSnapshot(response).result).windows).toEqual([{
+      label: "通常\\u000a\\u001b]0;spoofed\\u0007\\u009b31m\\u009d8;;link\\u009c\\u202eRTL\\u2066",
+      usedPercent: 25,
+    }]);
+  });
+  it("escapes each boundary of the unsafe character ranges and keeps their neighbors", async () => {
+    const escaped = [0x0000, 0x001f, 0x007f, 0x009f, 0x061c, 0x200e, 0x200f, 0x2028, 0x202e, 0x2066, 0x2069];
+    const kept = [0x0020, 0x007e, 0x00a0, 0x061b, 0x200d, 0x2010, 0x2027, 0x202f, 0x2065, 0x206a];
+    const label = (code: number) => `q${String.fromCharCode(code)}`;
+    const quotas = Object.fromEntries([...escaped, ...kept].map(code => [label(code), { usedPercentage: 1 }]));
+
+    const labels = (await fetchSnapshot(json({ quotas })).result).windows.map(window => window.label);
+
+    expect(labels).toEqual([
+      ...escaped.map(code => `q\\u${code.toString(16).padStart(4, "0")}`),
+      ...kept.map(label),
     ]);
   });
   it.each([null, undefined, {}, { quotas: {} }, { quotas: { bad: { used: 1, total: 0 } } }])("does not invent selected usage from %j", async (provider) => {

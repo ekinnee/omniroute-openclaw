@@ -2,8 +2,8 @@
 
 Registers [OmniRoute](https://github.com/cheaper-inference/OmniRoute) — a multi-provider model routing proxy — as a first-class text inference, embedding, image generation, video generation, music generation, speech, batch audio transcription, web fetch, and web search provider in [OpenClaw](https://github.com/openclaw/openclaw). Install the plugin from [ClawHub](https://clawhub.ai/ekinnee/plugins/omniroute-provider). Routes through models from 236+ providers with automatic fallback, live model discovery, and OpenAI-compatible transport.
 
-Current release: `4.0.2`. See the [changelog](CHANGELOG.md) for version history
-and the [GitHub Release](https://github.com/ekinnee/omniroute-openclaw/releases/tag/v4.0.2)
+Current release: `4.1.0`. See the [changelog](CHANGELOG.md) for version history
+and the [GitHub Release](https://github.com/ekinnee/omniroute-openclaw/releases/tag/v4.1.0)
 for the compatibility contract and verification record.
 
 This plugin requires OpenClaw `2026.10.10` or newer. Provider readiness and the
@@ -34,6 +34,8 @@ openclaw models list | grep omniroute
 ```
 
 OmniRoute appears as a model provider after authenticated discovery. The gateway URL is `models.providers.omniroute.baseUrl`; its default, `http://localhost:20128/v1`, works only when OmniRoute runs on the same host. For discovery, chat, embeddings, image, video and music generation, speech, batch transcription, web fetch, web search, usage, and the catalog audit, an explicit non-default provider URL wins; otherwise `OMNIROUTE_BASE_URL` is used before the localhost default. Select any chat-capable model or combo returned by your OmniRoute gateway; the available list depends on that gateway's configured upstream providers and API-key permissions.
+
+The default address uses plain HTTP because OmniRoute serves plain HTTP unless you enable TLS. That is fine on a single-user machine. On a host where other people or untrusted services can run processes, one of them can listen on port 20128 while OmniRoute is stopped and capture the API key, which OpenClaw sends as a bearer token with each request. On such a host, serve OmniRoute itself over HTTPS (`omniroute serve` accepts `--tls-cert` and `--tls-key` from OmniRoute 3.8.41) and set `models.providers.omniroute.baseUrl` to the `https://` address. If a private CA issued the certificate, trust it with `models.providers.omniroute.request.tls.ca`. A TLS reverse proxy in front of a plain-HTTP OmniRoute does not help: the proxy forwards the key to the same port. If you suspect the key was captured, rotate it in OmniRoute.
 
 For an explicit provider-discovery refresh on current OpenClaw hosts, run
 `openclaw models list --refresh`. OmniRoute's authenticated listing remains the
@@ -92,7 +94,7 @@ The empty `models` array is intentional: OpenClaw requires it for an authored cu
 
 ### Transport TLS limitation
 
-For plugin-owned discovery, catalog audit, same-origin embeddings, image/video/music generation, same-origin speech, web fetch, and web search requests, target TLS overrides in `models.providers.omniroute.request.tls` cannot be combined with `request.proxy.mode: "explicit-proxy"`. The plugin rejects this combination before making the request because the guarded SDK transport cannot represent independent target TLS settings for an explicit proxy. Direct and `env-proxy` transport retain support for target TLS overrides. This does not change the compatibility floor or OpenClaw-owned chat transport. Batch transcription also goes through OpenClaw's transport, by way of its transcription helper, so the plugin's check does not cover it.
+For plugin-owned discovery, catalog audit, usage, same-origin embeddings, image/video/music generation, same-origin speech, web fetch, and web search requests, target TLS overrides in `models.providers.omniroute.request.tls` cannot be combined with `request.proxy.mode: "explicit-proxy"`. The plugin rejects this combination before making the request because the guarded SDK transport cannot represent independent target TLS settings for an explicit proxy. Direct and `env-proxy` transport retain support for target TLS overrides. This does not change the compatibility floor or OpenClaw-owned chat transport. Batch transcription also goes through OpenClaw's transport, by way of its transcription helper, so the plugin's check does not cover it.
 
 With an explicit proxy, OpenClaw applies `request.proxy.tls` to the connection to the destination, not to the proxy, even though its config help describes the setting as proxy TLS. The plugin therefore treats it as target TLS: an embedding or speech endpoint on a different origin from the gateway does not receive it.
 
@@ -335,8 +337,9 @@ review.
 13. **Web fetch** — Fetch requests use OmniRoute's `POST /v1/web/fetch` endpoint with markdown extraction and metadata enabled. The adapter preserves the public OpenClaw result fields and does not implement a second provider fallback policy.
 14. **Provider quota usage** — OpenClaw status and usage views can read OmniRoute's credential-scoped cached quota snapshot from `GET /api/usage/om-usage?format=json`. Enable usage visibility for that OmniRoute API key; a key without that permission reports an explicit unavailable status and never exposes other gateway connections.
 
-Live OmniRoute chat models opt in to OpenClaw's stable per-session
-`prompt_cache_key`. This also makes them eligible for tool-result pruning when
+Live OmniRoute chat models opt in to OpenClaw's per-session `prompt_cache_key`.
+OpenClaw's default key changes at a session boundary such as compaction; the
+Control UI supplies its own key for each session. This also makes them eligible for tool-result pruning when
 `agents.defaults.contextPruning.mode` is set to `"cache-ttl"`. With
 `cacheRetention: "long"`, OpenClaw requests extended cache retention using the
 lifetime field it selects for the model ID. To omit the key and lifetime fields
