@@ -15,6 +15,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   to omit the key and lifetime fields
   ([PR #127](https://github.com/ekinnee/omniroute-openclaw/pull/127)).
 
+### Fixed
+
+- Web search rejects a gateway response that returns more results than it
+  requested, instead of converting every entry
+  ([PR #129](https://github.com/ekinnee/omniroute-openclaw/pull/129)).
+
 ## [4.0.2] - 2026-12-05
 
 ### Fixed

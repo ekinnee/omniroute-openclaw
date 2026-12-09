@@ -172,10 +172,13 @@ export function createOmniRouteWebSearchProvider(): WebSearchProviderPlugin {
               Authorization: `Bearer ${apiKey}`,
             },
           });
+          const maxResults = args.count === undefined
+            ? defaultSearchCount
+            : resolveSearchCount(args.count);
           const body: Record<string, unknown> = {
             model: "auto",
             query,
-            max_results: args.count === undefined ? defaultSearchCount : resolveSearchCount(args.count),
+            max_results: maxResults,
           };
           const freshness = resolveFreshness(
             typeof args.freshness === "string" ? args.freshness : undefined,
@@ -210,6 +213,11 @@ export function createOmniRouteWebSearchProvider(): WebSearchProviderPlugin {
               payload && typeof payload === "object" && Array.isArray((payload as { results?: unknown }).results)
                 ? (payload as { results: unknown[] }).results
                 : [];
+            if (rawResults.length > maxResults) {
+              throw new Error(
+                `OmniRoute web search response returned too many results (maximum ${maxResults})`,
+              );
+            }
             return {
               results: rawResults.map((result) => {
                 const item = result && typeof result === "object"

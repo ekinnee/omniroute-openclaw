@@ -139,10 +139,13 @@ export function createOmniRouteWebSearchProvider() {
                             Authorization: `Bearer ${apiKey}`,
                         },
                     });
+                    const maxResults = args.count === undefined
+                        ? defaultSearchCount
+                        : resolveSearchCount(args.count);
                     const body = {
                         model: "auto",
                         query,
-                        max_results: args.count === undefined ? defaultSearchCount : resolveSearchCount(args.count),
+                        max_results: maxResults,
                     };
                     const freshness = resolveFreshness(typeof args.freshness === "string" ? args.freshness : undefined);
                     if (freshness) {
@@ -169,6 +172,9 @@ export function createOmniRouteWebSearchProvider() {
                         const rawResults = payload && typeof payload === "object" && Array.isArray(payload.results)
                             ? payload.results
                             : [];
+                        if (rawResults.length > maxResults) {
+                            throw new Error(`OmniRoute web search response returned too many results (maximum ${maxResults})`);
+                        }
                         return {
                             results: rawResults.map((result) => {
                                 const item = result && typeof result === "object"
