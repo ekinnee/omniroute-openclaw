@@ -329,6 +329,32 @@ describe("OmniRoute web search provider", () => {
     expect(requestBody.max_results).toBe(10);
   });
 
+  it("accepts exactly the requested result count and rejects one more", async () => {
+    authMock.resolveOmniRouteApiKey.mockResolvedValue("request-key");
+    const results = (length: number) => new Response(JSON.stringify({
+      results: Array.from({ length }, (_, index) => ({
+        title: `Result ${index}`,
+        url: `https://example.com/${index}`,
+        snippet: "",
+      })),
+    }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(results(3))
+      .mockResolvedValueOnce(results(4));
+    const tool = createTool();
+
+    const accepted = await tool.execute({ query: "bounded results", count: 3 }) as {
+      results: unknown[];
+    };
+    expect(accepted.results).toHaveLength(3);
+    await expect(tool.execute({ query: "bounded results", count: 3 })).rejects.toThrow(
+      "OmniRoute web search response returned too many results (maximum 3)",
+    );
+  });
+
   it("forwards cancellation to the in-flight OmniRoute request", async () => {
     authMock.resolveOmniRouteApiKey.mockResolvedValue("request-key");
     const controller = new AbortController();
