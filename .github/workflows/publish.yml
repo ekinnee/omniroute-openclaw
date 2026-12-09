@@ -19,13 +19,21 @@ jobs:
     if: github.actor == 'ekinnee' && github.triggering_actor == 'ekinnee'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      package_filename: ${{ steps.pack.outputs.package_filename }}
+      package_sha256: ${{ steps.pack.outputs.package_sha256 }}
+      package_version: ${{ steps.pack.outputs.package_version }}
     permissions:
       contents: read
-      actions: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # v4.2.2; pin release dependencies so tag retargeting cannot alter the package.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      # v4.1.0
+      - uses: pnpm/action-setup@41ff726559b41b8e2c9724f1a332c9d5f4ab5f75
+      # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
           cache: pnpm
@@ -42,22 +50,77 @@ jobs:
           # Keep Node template expressions out of the shell.
           # shellcheck disable=SC2016
           node -e 'const { version } = require("./package.json"); const expected = `v${version}`; if (process.env.GITHUB_REF_NAME !== expected) { throw new Error(`Release tag ${process.env.GITHUB_REF_NAME} does not match ${expected}`); }'
-      - run: pnpm pack
-      - uses: actions/upload-artifact@v4
+      - name: Pack release artifact
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm pack
+          shopt -s nullglob
+          packages=(./*.tgz)
+          if (( ${#packages[@]} != 1 )); then
+            echo "::error::Expected exactly one package tarball, found ${#packages[@]}."
+            exit 1
+          fi
+          package_filename="${packages[0]#./}"
+          package_sha256="$(sha256sum "${packages[0]}" | awk '{print $1}')"
+          package_version="$(node -p 'require("./package.json").version')"
+          {
+            echo "package_filename=$package_filename"
+            echo "package_sha256=$package_sha256"
+            echo "package_version=$package_version"
+          } >> "$GITHUB_OUTPUT"
+          echo "Packed $package_filename with SHA-256 $package_sha256."
+      # v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: clawpack
           path: ./*.tgz
           if-no-files-found: error
 
   authorize_publish:
-    name: Authorize ClawHub publication
+    name: Authorize v${{ needs.build.outputs.package_version }} from ${{ github.sha }} (${{ needs.build.outputs.package_sha256 }})
     if: github.actor == 'ekinnee' && github.triggering_actor == 'ekinnee'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     environment:
       name: clawhub-production
     steps:
-      - run: echo "ClawHub publication authorized."
+      # v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: clawpack
+          path: clawpack
+      - name: Verify approved package digest
+        shell: bash
+        env:
+          EXPECTED_PACKAGE_FILENAME: ${{ needs.build.outputs.package_filename }}
+          EXPECTED_PACKAGE_SHA256: ${{ needs.build.outputs.package_sha256 }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$EXPECTED_PACKAGE_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::The approved package digest is missing or malformed."
+            exit 1
+          fi
+          shopt -s nullglob
+          packages=(clawpack/*.tgz)
+          if (( ${#packages[@]} != 1 )); then
+            echo "::error::Expected exactly one downloaded package tarball, found ${#packages[@]}."
+            exit 1
+          fi
+          package_filename="$(basename "${packages[0]}")"
+          if [[ "$package_filename" != "$EXPECTED_PACKAGE_FILENAME" ]]; then
+            echo "::error::Downloaded package filename does not match the approved package."
+            exit 1
+          fi
+          package_sha256="$(sha256sum "${packages[0]}" | awk '{print $1}')"
+          if [[ "$package_sha256" != "$EXPECTED_PACKAGE_SHA256" ]]; then
+            echo "::error::Downloaded package digest does not match the approved package."
+            exit 1
+          fi
+          echo "Verified $package_filename with SHA-256 $package_sha256."
 
   publish_release:
     if: github.event_name == 'release' && github.actor == 'ekinnee' && github.triggering_actor == 'ekinnee' && needs.authorize_publish.result == 'success'
@@ -82,6 +145,7 @@ jobs:
       actions: read
       contents: read
       id-token: write
+    # v0.23.1; keep the dry-run publisher on the reviewed production revision.
     uses: openclaw/clawhub/.github/workflows/package-publish.yml@a230d962db64019462c2c8ee400755eb92169908
     with:
       source: ekinnee/omniroute-openclaw
