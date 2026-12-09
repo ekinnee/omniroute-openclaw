@@ -307,7 +307,13 @@ export async function getOmniRouteJson(params: {
 export type OmniRouteJsonReadOptions = {
   maxBytes?: number;
   chunkTimeoutMs?: number;
+  maxDataArrayItems?: number;
+  maxJsonStructureItems?: number;
 };
+
+type OmniRouteJsonEndpointReadOptions = Required<
+  Pick<OmniRouteJsonReadOptions, "maxBytes" | "chunkTimeoutMs">
+> & Pick<OmniRouteJsonReadOptions, "maxJsonStructureItems">;
 
 const MEBIBYTE = 1024 * 1024;
 const DEFAULT_OMNIROUTE_JSON_READ_OPTIONS = {
@@ -331,11 +337,13 @@ export const OMNIROUTE_JSON_READ_OPTIONS = {
   imageGeneration: {
     maxBytes: 32 * MEBIBYTE,
     chunkTimeoutMs: 30_000,
+    maxJsonStructureItems: 256,
   },
   videoGeneration: {
     // A default 16 MiB video expands to about 21.4 MiB in base64, plus JSON.
     maxBytes: 24 * MEBIBYTE,
     chunkTimeoutMs: 30_000,
+    maxJsonStructureItems: 256,
   },
   musicGeneration: {
     // A default 16 MiB audio track expands to about 21.4 MiB in base64, plus JSON.
@@ -358,7 +366,7 @@ export const OMNIROUTE_JSON_READ_OPTIONS = {
     maxBytes: 64 * 1024,
     chunkTimeoutMs: 5_000,
   },
-} as const satisfies Record<string, Required<OmniRouteJsonReadOptions>>;
+} as const satisfies Record<string, OmniRouteJsonEndpointReadOptions>;
 
 async function readOmniRouteJsonBytes(
   response: Response,
@@ -448,6 +456,155 @@ export async function readOmniRouteText(
   return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
 }
 
+function findJsonStringEnd(source: string, start: number): number {
+  for (let index = start + 1; index < source.length; index += 1) {
+    if (source[index] === "\\") {
+      index += 1;
+    } else if (source[index] === '"') {
+      return index;
+    }
+  }
+  return source.length;
+}
+
+function jsonStringEquals(
+  source: string,
+  start: number,
+  end: number,
+  expected: string,
+): boolean {
+  try {
+    return JSON.parse(source.slice(start, end + 1)) === expected;
+  } catch {
+    return false;
+  }
+}
+
+function skipJsonWhitespace(source: string, start: number): number {
+  let index = start;
+  while (
+    source[index] === " " ||
+    source[index] === "\t" ||
+    source[index] === "\n" ||
+    source[index] === "\r"
+  ) {
+    index += 1;
+  }
+  return index;
+}
+
+function assertJsonStructureItemLimit(
+  source: string,
+  maxItems: number,
+  operation: string,
+): void {
+  if (!Number.isSafeInteger(maxItems) || maxItems < 0) {
+    throw new RangeError(
+      `OmniRoute JSON maxJsonStructureItems must be a non-negative safe integer: ${maxItems}`,
+    );
+  }
+  let itemCount = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    const token = source[index];
+    if (token === '"') {
+      index = findJsonStringEnd(source, index);
+    } else if (token === "{" || token === "[" || token === ",") {
+      // Each container opening or separator represents another object, array,
+      // member, or element without allocating the parsed structure first.
+      itemCount += 1;
+      if (itemCount > maxItems) {
+        throw new Error(`${operation} response exceeded JSON structure item limit of ${maxItems}`);
+      }
+    }
+  }
+}
+
+function assertJsonArrayItemLimit(
+  source: string,
+  start: number,
+  maxItems: number,
+  operation: string,
+): number {
+  let index = skipJsonWhitespace(source, start + 1);
+  if (source[index] === "]") {
+    return index;
+  }
+  let itemCount = 1;
+  if (itemCount > maxItems) {
+    throw new Error(`${operation} response exceeded data item limit of ${maxItems}`);
+  }
+  let nestedDepth = 0;
+  for (; index < source.length; index += 1) {
+    const token = source[index];
+    if (token === '"') {
+      index = findJsonStringEnd(source, index);
+    } else if (token === "[" || token === "{") {
+      nestedDepth += 1;
+    } else if (token === "]") {
+      if (nestedDepth === 0) {
+        return index;
+      }
+      nestedDepth -= 1;
+    } else if (token === "}") {
+      if (nestedDepth > 0) {
+        nestedDepth -= 1;
+      }
+    } else if (token === "," && nestedDepth === 0) {
+      itemCount += 1;
+      if (itemCount > maxItems) {
+        throw new Error(`${operation} response exceeded data item limit of ${maxItems}`);
+      }
+    }
+  }
+  return index;
+}
+
+function assertTopLevelDataArrayItemLimit(
+  source: string,
+  maxItems: number,
+  operation: string,
+): void {
+  if (!Number.isSafeInteger(maxItems) || maxItems < 0) {
+    throw new RangeError(
+      `OmniRoute JSON maxDataArrayItems must be a non-negative safe integer: ${maxItems}`,
+    );
+  }
+  let depth = 0;
+  let previousSignificantToken = "";
+  for (let index = 0; index < source.length; index += 1) {
+    const token = source[index];
+    if (token === " " || token === "\t" || token === "\n" || token === "\r") {
+      continue;
+    }
+    if (token === '"') {
+      const end = findJsonStringEnd(source, index);
+      if (depth === 1 && (previousSignificantToken === "{" || previousSignificantToken === ",")) {
+        let valueStart = skipJsonWhitespace(source, end + 1);
+        if (source[valueStart] === ":") {
+          valueStart = skipJsonWhitespace(source, valueStart + 1);
+          if (
+            source[valueStart] === "[" &&
+            jsonStringEquals(source, index, end, "data")
+          ) {
+            index = assertJsonArrayItemLimit(source, valueStart, maxItems, operation);
+            previousSignificantToken = "]";
+            continue;
+          }
+        }
+      }
+      index = end;
+      previousSignificantToken = '"';
+      continue;
+    }
+    if (token === "{" || token === "[") {
+      depth += 1;
+    } else if (token === "}" || token === "]") {
+      depth -= 1;
+    }
+    previousSignificantToken = token;
+  }
+}
+
 export async function readOmniRouteJson(
   response: Response,
   operation: string,
@@ -456,8 +613,20 @@ export async function readOmniRouteJson(
   // All provider responses must stay bounded. Endpoint-specific callers can
   // raise the default for known larger payloads, but never opt out of a limit.
   const bytes = await readOmniRouteBytes(response, operation, options);
+  let source: string;
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(`${operation} returned invalid JSON`);
+  }
+  if (options.maxJsonStructureItems !== undefined) {
+    assertJsonStructureItemLimit(source, options.maxJsonStructureItems, operation);
+  }
+  if (options.maxDataArrayItems !== undefined) {
+    assertTopLevelDataArrayItemLimit(source, options.maxDataArrayItems, operation);
+  }
+  try {
+    return JSON.parse(source);
   } catch {
     throw new Error(`${operation} returned invalid JSON`);
   }
