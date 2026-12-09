@@ -132,7 +132,8 @@ describe("OmniRoute usage reporting", () => {
       "20% left",
       "通常\u001b]0;spoofed\u0007",
       "controls:\u0000\u0009\u000d\u007f\u0085\u009b\u009d\u009c\u202e\u2066",
-      "separators:\u2028\u2029",
+      // Interior separators: trim() removes trailing ones before display.
+      "separators:\u2028\u2029 end",
     ].join("\n");
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(text));
 
@@ -151,7 +152,7 @@ describe("OmniRoute usage reporting", () => {
       "20% left",
       "通常\\u001b]0;spoofed\\u0007",
       "controls:\\u0000\\u0009\\u000d\\u007f\\u0085\\u009b\\u009d\\u009c\\u202e\\u2066",
-      "separators:\\u2028\\u2029",
+      "separators:\\u2028\\u2029 end",
     ].join("\n"));
   });
 
