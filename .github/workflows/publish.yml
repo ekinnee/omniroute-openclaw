@@ -26,12 +26,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      # v4.2.2; pin release dependencies so tag retargeting cannot alter the package.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      # Pin release dependencies so tag retargeting cannot alter the package.
+      # Each pin is the commit its v4 tag selected when pinned.
+      # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      # v4.1.0
-      - uses: pnpm/action-setup@41ff726559b41b8e2c9724f1a332c9d5f4ab5f75
+      # v4.3.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
       # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
