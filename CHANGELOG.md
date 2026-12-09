@@ -15,6 +15,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   to omit the key and lifetime fields
   ([PR #127](https://github.com/ekinnee/omniroute-openclaw/pull/127)).
 
+### Changed
+
+- The release workflow pins its actions to commit SHAs, drops the build job's
+  `actions: write` permission, and shows and checks the packed tarball's
+  SHA-256 at approval
+  ([PR #131](https://github.com/ekinnee/omniroute-openclaw/pull/131)).
+
 ### Fixed
 
 - Web search rejects a gateway response that returns more results than it
