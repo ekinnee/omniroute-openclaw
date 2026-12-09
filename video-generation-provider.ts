@@ -21,6 +21,7 @@ type VideoGenerationResult = Awaited<ReturnType<VideoGenerationProvider["generat
 type GeneratedVideoAsset = VideoGenerationResult["videos"][number];
 
 const MAX_VIDEO_COUNT = 1;
+const MAX_TOTAL_VIDEO_BYTES = 18 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 300_000;
 
 function requireVideoModel(model: string): string {
@@ -50,7 +51,15 @@ function parseVideoResponse(payload: unknown): GeneratedVideoAsset[] {
   if (!payload || typeof payload !== "object" || !Array.isArray((payload as { data?: unknown }).data)) {
     throw new Error("OmniRoute video generation response missing video data");
   }
-  return (payload as { data: unknown[] }).data.map((entry) => {
+  const data = (payload as { data: unknown[] }).data;
+  if (data.length > MAX_VIDEO_COUNT) {
+    throw new Error(
+      `OmniRoute video generation response returned too many videos (maximum ${MAX_VIDEO_COUNT})`,
+    );
+  }
+  const videos: GeneratedVideoAsset[] = [];
+  let totalBytes = 0;
+  for (const entry of data) {
     if (!entry || typeof entry !== "object") {
       throw new Error("OmniRoute video generation response malformed");
     }
@@ -68,22 +77,31 @@ function parseVideoResponse(payload: unknown): GeneratedVideoAsset[] {
     if (typeof item.b64_json === "string" && item.b64_json.trim()) {
       const buffer = Buffer.from(item.b64_json, "base64");
       if (buffer.length > 0) {
-        return {
+        totalBytes += buffer.length;
+        if (totalBytes > MAX_TOTAL_VIDEO_BYTES) {
+          throw new Error(
+            `OmniRoute video generation response exceeded ${MAX_TOTAL_VIDEO_BYTES} total video bytes`,
+          );
+        }
+        videos.push({
           buffer,
           mimeType,
           ...fileName,
-        };
+        });
+        continue;
       }
     }
     if (typeof item.url === "string" && item.url.trim()) {
-      return {
+      videos.push({
         url: item.url,
         mimeType,
         ...fileName,
-      };
+      });
+      continue;
     }
     throw new Error("OmniRoute video generation response missing video data");
-  });
+  }
+  return videos;
 }
 
 export function buildOmniRouteVideoGenerationProvider(): VideoGenerationProvider {
@@ -153,7 +171,10 @@ export function buildOmniRouteVideoGenerationProvider(): VideoGenerationProvider
           await readOmniRouteJson(
             request.response,
             "omniroute.video-generation",
-            OMNIROUTE_JSON_READ_OPTIONS.videoGeneration,
+            {
+              ...OMNIROUTE_JSON_READ_OPTIONS.videoGeneration,
+              maxDataArrayItems: MAX_VIDEO_COUNT,
+            },
           ),
         );
         if (videos.length === 0) {

@@ -113,7 +113,9 @@ describe("OmniRoute image generation provider", () => {
   it("treats an empty OmniRoute image input list as generation", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({
-        data: [{ b64_json: Buffer.from("generated image").toString("base64") }],
+        data: Array.from({ length: 4 }, (_, index) => ({
+          b64_json: Buffer.from(`generated image ${index + 1}`).toString("base64"),
+        })),
       }), {
         status: 200,
         headers: { "content-type": "application/json" },
@@ -167,7 +169,7 @@ describe("OmniRoute image generation provider", () => {
       response_format: "b64_json",
     });
     expect(result.model).toBe("openai/gpt-image-2");
-    expect(result.images).toHaveLength(1);
+    expect(result.images).toHaveLength(4);
     expect(result.images[0]).toMatchObject({
       mimeType: "image/png",
       fileName: "omniroute-image-1.png",
@@ -285,6 +287,56 @@ describe("OmniRoute image generation provider", () => {
         fileName: "omniroute-image-1.png",
       }],
     });
+  });
+
+  it.each([
+    {
+      operation: "generation",
+      data: Array.from({ length: 5 }, () => ({ b64_json: "%%%" })),
+      request: { count: 4 },
+    },
+    {
+      operation: "generation beyond requested count",
+      data: Array.from({ length: 3 }, () => ({ b64_json: "%%%" })),
+      request: { count: 2 },
+    },
+    {
+      operation: "edit",
+      data: Array.from({ length: 2 }, () => ({ b64_json: "%%%" })),
+      request: {
+        count: 4,
+        inputImages: [{ buffer: Buffer.from("image"), mimeType: "image/png" }],
+      },
+    },
+  ])("rejects excessive $operation outputs before decoding entries", async ({ data, request }) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ data }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const { buildOmniRouteImageGenerationProvider } = await import(
+      "./image-generation-provider.js"
+    );
+
+    await expect(
+      buildOmniRouteImageGenerationProvider().generateImage({
+        provider: "omniroute",
+        model: "openai/gpt-image-2",
+        prompt: "test",
+        ...request,
+        cfg: {
+          models: {
+            providers: {
+              omniroute: {
+                apiKey: "secret-key",
+                request: { allowPrivateNetwork: true },
+              },
+            },
+          },
+        } as never,
+      }),
+    ).rejects.toThrow(/response exceeded data item limit/);
   });
 
   it.each([

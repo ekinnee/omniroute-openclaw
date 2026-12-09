@@ -27,6 +27,7 @@ type ImageOperation = "generation" | "edit";
 
 const DEFAULT_IMAGE_SIZE = "1024x1024";
 const MAX_IMAGE_COUNT = 4;
+const MAX_TOTAL_IMAGE_BYTES = 24 * 1024 * 1024;
 
 function requireImageModel(model: string): string {
   const normalized = model.trim();
@@ -84,11 +85,23 @@ function sniffMimeType(buffer: Buffer): { mimeType: string; extension: string } 
   return { mimeType: "image/png", extension: "png" };
 }
 
-function parseImageResponse(payload: unknown, operation: ImageOperation): GeneratedImageAsset[] {
+function parseImageResponse(
+  payload: unknown,
+  operation: ImageOperation,
+  maxCount: number,
+): GeneratedImageAsset[] {
   if (!payload || typeof payload !== "object" || !Array.isArray((payload as { data?: unknown }).data)) {
     throw new Error(`OmniRoute image ${operation} response malformed`);
   }
-  return (payload as { data: unknown[] }).data.map((entry, index) => {
+  const data = (payload as { data: unknown[] }).data;
+  if (data.length > maxCount) {
+    throw new Error(
+      `OmniRoute image ${operation} response returned too many images (maximum ${maxCount})`,
+    );
+  }
+  const images: GeneratedImageAsset[] = [];
+  let totalBytes = 0;
+  for (const [index, entry] of data.entries()) {
     if (!entry || typeof entry !== "object") {
       throw new Error(`OmniRoute image ${operation} response malformed`);
     }
@@ -99,6 +112,12 @@ function parseImageResponse(payload: unknown, operation: ImageOperation): Genera
     const buffer = Buffer.from(item.b64_json, "base64");
     if (buffer.length === 0) {
       throw new Error(`OmniRoute image ${operation} response missing image data`);
+    }
+    totalBytes += buffer.length;
+    if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
+      throw new Error(
+        `OmniRoute image ${operation} response exceeded ${MAX_TOTAL_IMAGE_BYTES} total image bytes`,
+      );
     }
     const detected = sniffMimeType(buffer);
     const mimeType = typeof item.mime_type === "string" && item.mime_type.trim()
@@ -112,8 +131,9 @@ function parseImageResponse(payload: unknown, operation: ImageOperation): Genera
     if (typeof item.revised_prompt === "string" && item.revised_prompt.trim()) {
       image.revisedPrompt = item.revised_prompt;
     }
-    return image;
-  });
+    images.push(image);
+  }
+  return images;
 }
 
 export function buildOmniRouteImageGenerationProvider(): ImageGenerationProvider {
@@ -161,6 +181,7 @@ export function buildOmniRouteImageGenerationProvider(): ImageGenerationProvider
         },
         ssrfPolicy: req.ssrfPolicy,
       });
+      const maxResponseCount = editInput ? 1 : resolveImageCount(req.count);
       const requestBody = editInput
         ? {
             model,
@@ -172,7 +193,7 @@ export function buildOmniRouteImageGenerationProvider(): ImageGenerationProvider
         : {
             model,
             prompt: req.prompt,
-            n: resolveImageCount(req.count),
+            n: maxResponseCount,
             size: req.size ?? DEFAULT_IMAGE_SIZE,
             response_format: "b64_json",
           };
@@ -191,9 +212,13 @@ export function buildOmniRouteImageGenerationProvider(): ImageGenerationProvider
           await readOmniRouteJson(
             request.response,
             `omniroute.image-${operation}`,
-            OMNIROUTE_JSON_READ_OPTIONS.imageGeneration,
+            {
+              ...OMNIROUTE_JSON_READ_OPTIONS.imageGeneration,
+              maxDataArrayItems: maxResponseCount,
+            },
           ),
           operation,
+          maxResponseCount,
         );
         if (images.length === 0) {
           throw new Error(`OmniRoute image ${operation} response missing image data`);

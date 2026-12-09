@@ -949,6 +949,44 @@ describe("OmniRoute provider catalog", () => {
     ).rejects.toThrow("response exceeded");
   });
 
+  it("bounds escaped top-level data arrays and nested response structures", async () => {
+    const { readOmniRouteJson } = await import("./http.js");
+
+    await expect(
+      readOmniRouteJson(
+        new Response('{"d\\u0061ta":[{},{}]}'),
+        "OmniRoute media response",
+        { maxBytes: 64, chunkTimeoutMs: 1_000, maxDataArrayItems: 1 },
+      ),
+    ).rejects.toThrow("response exceeded data item limit of 1");
+
+    await expect(
+      readOmniRouteJson(
+        new Response('{"data":[{"metadata":[1,2,3]}]}'),
+        "OmniRoute media response",
+        {
+          maxBytes: 64,
+          chunkTimeoutMs: 1_000,
+          maxDataArrayItems: 1,
+          maxJsonStructureItems: 8,
+        },
+      ),
+    ).resolves.toEqual({ data: [{ metadata: [1, 2, 3] }] });
+
+    await expect(
+      readOmniRouteJson(
+        new Response('{"data":[{"metadata":[1,2,3,4,5,6,7,8]}]}'),
+        "OmniRoute media response",
+        {
+          maxBytes: 64,
+          chunkTimeoutMs: 1_000,
+          maxDataArrayItems: 1,
+          maxJsonStructureItems: 8,
+        },
+      ),
+    ).rejects.toThrow("response exceeded JSON structure item limit of 8");
+  });
+
   it("cancels a stalled bounded JSON body", async () => {
     const { readOmniRouteJson } = await import("./http.js");
     let cancelled = false;

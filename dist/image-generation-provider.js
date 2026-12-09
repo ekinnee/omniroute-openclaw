@@ -4,6 +4,7 @@ import { OMNIROUTE_DEFAULT_BASE_URL, OMNIROUTE_LABEL, OMNIROUTE_PROVIDER_ID, } f
 import { resolveOmniRouteBaseUrl } from "./base-url.js";
 const DEFAULT_IMAGE_SIZE = "1024x1024";
 const MAX_IMAGE_COUNT = 4;
+const MAX_TOTAL_IMAGE_BYTES = 24 * 1024 * 1024;
 function requireImageModel(model) {
     const normalized = model.trim();
     if (!normalized) {
@@ -49,11 +50,17 @@ function sniffMimeType(buffer) {
     }
     return { mimeType: "image/png", extension: "png" };
 }
-function parseImageResponse(payload, operation) {
+function parseImageResponse(payload, operation, maxCount) {
     if (!payload || typeof payload !== "object" || !Array.isArray(payload.data)) {
         throw new Error(`OmniRoute image ${operation} response malformed`);
     }
-    return payload.data.map((entry, index) => {
+    const data = payload.data;
+    if (data.length > maxCount) {
+        throw new Error(`OmniRoute image ${operation} response returned too many images (maximum ${maxCount})`);
+    }
+    const images = [];
+    let totalBytes = 0;
+    for (const [index, entry] of data.entries()) {
         if (!entry || typeof entry !== "object") {
             throw new Error(`OmniRoute image ${operation} response malformed`);
         }
@@ -64,6 +71,10 @@ function parseImageResponse(payload, operation) {
         const buffer = Buffer.from(item.b64_json, "base64");
         if (buffer.length === 0) {
             throw new Error(`OmniRoute image ${operation} response missing image data`);
+        }
+        totalBytes += buffer.length;
+        if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
+            throw new Error(`OmniRoute image ${operation} response exceeded ${MAX_TOTAL_IMAGE_BYTES} total image bytes`);
         }
         const detected = sniffMimeType(buffer);
         const mimeType = typeof item.mime_type === "string" && item.mime_type.trim()
@@ -77,8 +88,9 @@ function parseImageResponse(payload, operation) {
         if (typeof item.revised_prompt === "string" && item.revised_prompt.trim()) {
             image.revisedPrompt = item.revised_prompt;
         }
-        return image;
-    });
+        images.push(image);
+    }
+    return images;
 }
 export function buildOmniRouteImageGenerationProvider() {
     return {
@@ -124,6 +136,7 @@ export function buildOmniRouteImageGenerationProvider() {
                 },
                 ssrfPolicy: req.ssrfPolicy,
             });
+            const maxResponseCount = editInput ? 1 : resolveImageCount(req.count);
             const requestBody = editInput
                 ? {
                     model,
@@ -135,7 +148,7 @@ export function buildOmniRouteImageGenerationProvider() {
                 : {
                     model,
                     prompt: req.prompt,
-                    n: resolveImageCount(req.count),
+                    n: maxResponseCount,
                     size: req.size ?? DEFAULT_IMAGE_SIZE,
                     response_format: "b64_json",
                 };
@@ -150,7 +163,10 @@ export function buildOmniRouteImageGenerationProvider() {
             });
             try {
                 await assertOmniRouteOk(request.response, `OmniRoute image ${operation} failed`);
-                const images = parseImageResponse(await readOmniRouteJson(request.response, `omniroute.image-${operation}`, OMNIROUTE_JSON_READ_OPTIONS.imageGeneration), operation);
+                const images = parseImageResponse(await readOmniRouteJson(request.response, `omniroute.image-${operation}`, {
+                    ...OMNIROUTE_JSON_READ_OPTIONS.imageGeneration,
+                    maxDataArrayItems: maxResponseCount,
+                }), operation, maxResponseCount);
                 if (images.length === 0) {
                     throw new Error(`OmniRoute image ${operation} response missing image data`);
                 }

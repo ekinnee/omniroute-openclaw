@@ -131,6 +131,38 @@ describe("OmniRoute video generation provider", () => {
     })).rejects.toThrow("OmniRoute video generation response missing video data");
   });
 
+  it("rejects multiple video outputs before materializing entries", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({
+        data: [
+          { url: "https://cdn.example/one.mp4" },
+          { url: "https://cdn.example/two.mp4" },
+        ],
+      }), {
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const { buildOmniRouteVideoGenerationProvider } = await import(
+      "./video-generation-provider.js"
+    );
+
+    await expect(buildOmniRouteVideoGenerationProvider().generateVideo({
+      provider: "omniroute",
+      model: "video-model",
+      prompt: "a city at night",
+      cfg: {
+        models: {
+          providers: {
+            omniroute: {
+              apiKey: "fixture-key",
+              request: { allowPrivateNetwork: true },
+            },
+          },
+        },
+      } as never,
+    })).rejects.toThrow("response exceeded data item limit of 1");
+  });
+
   it("reserves enough JSON capacity for default-size inline videos", async () => {
     const { OMNIROUTE_JSON_READ_OPTIONS } = await import("./http.js");
 
