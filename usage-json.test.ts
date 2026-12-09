@@ -32,6 +32,15 @@ describe("structured usage", () => {
       { label: "remaining", usedPercent: 90 }, { label: "over", usedPercent: 100 },
     ]);
   });
+  it("visibly escapes terminal controls in structured quota labels", async () => {
+    const label = "通常\n\u001b]0;spoofed\u0007\u009b31m\u009d8;;link\u009c\u202eRTL\u2066";
+    const response = json({ quotas: { [label]: { usedPercentage: 25 } } });
+
+    expect((await fetchSnapshot(response).result).windows).toEqual([{
+      label: "通常\\u000a\\u001b]0;spoofed\\u0007\\u009b31m\\u009d8;;link\\u009c\\u202eRTL\\u2066",
+      usedPercent: 25,
+    }]);
+  });
   it.each([null, undefined, {}, { quotas: {} }, { quotas: { bad: { used: 1, total: 0 } } }])("does not invent selected usage from %j", async (provider) => {
     const result = await fetchSnapshot(json(provider, { providers: [{ quotas: { session: { usedPercentage: 50 } } }] })).result;
     expect(result.windows).toEqual([]);

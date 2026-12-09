@@ -16,6 +16,16 @@ import {
 import { readOmniRouteText } from "./http.js";
 
 const MAX_USAGE_RESPONSE_CHARS = 32_768;
+const UNSAFE_USAGE_DISPLAY_CHARACTER =
+  /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu;
+
+function escapeUsageDisplayControls(value: string, allowLineFeeds = false): string {
+  return value.replace(UNSAFE_USAGE_DISPLAY_CHARACTER, character =>
+    allowLineFeeds && character === "\n"
+      ? character
+      : `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
 
 function resolveUsageBaseUrl(ctx: {
   config: ProviderFetchUsageSnapshotContext["config"];
@@ -57,7 +67,10 @@ function parseUsageWindows(text: string): ProviderUsageSnapshot["windows"] {
 }
 
 function normalizeUsageSummary(text: string): string | undefined {
-  const summary = text.trim().replace(/\n{3,}/gu, "\n\n");
+  const summary = escapeUsageDisplayControls(
+    text.trim().replace(/\n{3,}/gu, "\n\n"),
+    true,
+  );
   return summary && summary.length <= MAX_USAGE_RESPONSE_CHARS ? summary : undefined;
 }
 
@@ -96,7 +109,11 @@ function parseJsonUsage(value: unknown): ProviderUsageSnapshot {
     const usedPercent = rawUsedPercent(quota);
     if (usedPercent === undefined) continue;
     const resetAt = typeof quota.resetAt === "string" ? Date.parse(quota.resetAt) : NaN;
-    windows.push({ label, usedPercent, ...(Number.isFinite(resetAt) ? { resetAt } : {}) });
+    windows.push({
+      label: escapeUsageDisplayControls(label),
+      usedPercent,
+      ...(Number.isFinite(resetAt) ? { resetAt } : {}),
+    });
   }
   return windows.length ? {
     provider: OMNIROUTE_PROVIDER_ID,
