@@ -78,7 +78,7 @@ describe("OmniRoute media-understanding provider", () => {
       fileName: "voice.mp3",
       mime: "audio/mpeg",
       apiKey: "key",
-      baseUrl: "https://localhost:20128/v1",
+      baseUrl: "http://localhost:20128/v1",
       model: "openai/whisper-1",
       timeoutMs: 5_000,
     });

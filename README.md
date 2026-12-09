@@ -20,8 +20,8 @@ preparation. On an older OpenClaw, install `3.1.0`, the last release for the
 # --accept-capabilities once you have reviewed them.
 openclaw plugins install clawhub:@ekinnee/omniroute-provider
 
-# Point the plugin at a reachable `/v1` endpoint unless the local gateway serves
-# trusted TLS for the default https://localhost:20128/v1 address.
+# If OmniRoute runs remotely, point the plugin at its reachable `/v1` endpoint.
+# Skip this when OmniRoute runs on the same host at the default address.
 openclaw config set models.providers.omniroute \
   '{"api":"openai-completions","baseUrl":"https://omniroute.example.com/v1","models":[]}' \
   --strict-json
@@ -33,9 +33,9 @@ export OMNIROUTE_API_KEY="your-key-here"
 openclaw models list | grep omniroute
 ```
 
-OmniRoute appears as a model provider after authenticated discovery. The gateway URL is `models.providers.omniroute.baseUrl`; its default, `https://localhost:20128/v1`, requires OmniRoute (or a local TLS proxy) to present a certificate trusted for `localhost`. For discovery, chat, embeddings, image, video and music generation, speech, batch transcription, web fetch, web search, usage, and the catalog audit, an explicit non-default provider URL wins; otherwise `OMNIROUTE_BASE_URL` is used before the authenticated localhost default. Select any chat-capable model or combo returned by your OmniRoute gateway; the available list depends on that gateway's configured upstream providers and API-key permissions.
+OmniRoute appears as a model provider after authenticated discovery. The gateway URL is `models.providers.omniroute.baseUrl`; its default, `http://localhost:20128/v1`, works only when OmniRoute runs on the same host. For discovery, chat, embeddings, image, video and music generation, speech, batch transcription, web fetch, web search, usage, and the catalog audit, an explicit non-default provider URL wins; otherwise `OMNIROUTE_BASE_URL` is used before the localhost default. Select any chat-capable model or combo returned by your OmniRoute gateway; the available list depends on that gateway's configured upstream providers and API-key permissions.
 
-The plugin does not fall back from HTTPS to cleartext. To use a legacy local gateway without TLS, explicitly set `models.providers.omniroute.baseUrl` (or `OMNIROUTE_BASE_URL`) to `http://localhost:20128/v1` and set `models.providers.omniroute.request.allowInsecureHttp` to `true`. The extra flag prevents an endpoint persisted by an older plugin release from silently retaining the former insecure default. Cleartext is an insecure compatibility opt-in: on a shared host, another local process can bind the port while the gateway is absent and receive the reusable API key and request contents. Prefer HTTPS with a trusted public or private CA; use cleartext loopback only on a trusted single-user host.
+The default address uses plain HTTP because OmniRoute serves plain HTTP unless you enable TLS. That is fine on a single-user machine. On a host where other people or untrusted services can run processes, one of them can listen on port 20128 while OmniRoute is stopped and capture the API key from OpenClaw's next request. On such a host, serve OmniRoute over HTTPS (`omniroute serve` accepts `--tls-cert` and `--tls-key`, or use a TLS reverse proxy) and set `models.providers.omniroute.baseUrl` to the `https://` address. If a private CA issued the certificate, trust it with `models.providers.omniroute.request.tls.ca`.
 
 For an explicit provider-discovery refresh on current OpenClaw hosts, run
 `openclaw models list --refresh`. OmniRoute's authenticated listing remains the
@@ -70,7 +70,7 @@ After upgrading, authenticate to OmniRoute and run `openclaw models list` to ref
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `OMNIROUTE_API_KEY` | Unless OpenClaw holds the key | — | API key for your OmniRoute gateway. A key stored in an OpenClaw auth profile or in `models.providers.omniroute.apiKey` works in its place. |
-| `OMNIROUTE_BASE_URL` | No | `https://localhost:20128/v1` | Custom base URL |
+| `OMNIROUTE_BASE_URL` | No | `http://localhost:20128/v1` | Custom base URL |
 
 ### OpenClaw Config
 
@@ -90,7 +90,7 @@ Set the OmniRoute gateway URL in your OpenClaw config. Include the `/v1` path; t
 }
 ```
 
-The empty `models` array is intentional: OpenClaw requires it for an authored custom provider, and the plugin supplies the authenticated live models during discovery. For a LAN-hosted gateway, substitute its reachable host and port. `models.providers.omniroute.baseUrl` is the durable configuration option; `OMNIROUTE_BASE_URL` is the fallback when that setting is absent or still the authenticated localhost default.
+The empty `models` array is intentional: OpenClaw requires it for an authored custom provider, and the plugin supplies the authenticated live models during discovery. For a LAN-hosted gateway, substitute its reachable host and port. `models.providers.omniroute.baseUrl` is the durable configuration option; `OMNIROUTE_BASE_URL` is the fallback when that setting is absent or still the public localhost default.
 
 ### Transport TLS limitation
 

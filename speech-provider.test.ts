@@ -19,7 +19,7 @@ function speechRequest(
           omniroute: {
             apiKey: "shared-key",
             baseUrl: "http://localhost:20128/v1",
-            request: { allowPrivateNetwork: true, allowInsecureHttp: true },
+            request: { allowPrivateNetwork: true },
           },
         },
       },

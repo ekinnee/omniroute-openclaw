@@ -7,7 +7,7 @@ OpenClaw's provider plugin guidance says provider plugins own model catalogs, au
 ## Current Scope
 
 - Provider id: `omniroute`
-- Default base URL: `https://localhost:20128/v1`; the former `http://localhost:20128/v1` endpoint also requires `request.allowInsecureHttp: true` and is intended only for trusted single-user hosts
+- Default base URL: `http://localhost:20128/v1`
 - Base URL precedence: an embedding `remote.baseUrl` override wins for that memory integration; otherwise an explicit non-default `models.providers.omniroute.baseUrl` wins, followed by `OMNIROUTE_BASE_URL`, then the localhost default. The same provider-wide rule applies to discovery, chat, image/video/music generation, speech, batch transcription, web fetch, web search, usage, and the catalog audit.
 - Auth: API key through `OMNIROUTE_API_KEY`
 - Text model API: `openai-completions`

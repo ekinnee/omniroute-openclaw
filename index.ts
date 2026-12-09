@@ -55,7 +55,7 @@ const plugin: OpenClawPluginDefinition = definePluginEntry({
           noteTitle: "OmniRoute",
           noteMessage: [
             "OmniRoute exposes an OpenAI-compatible /v1/chat/completions endpoint.",
-            "By default this plugin targets authenticated TLS at https://localhost:20128/v1 and lets OmniRoute route downstream providers.",
+            "By default this plugin targets http://localhost:20128/v1 and lets OmniRoute route downstream providers.",
           ].join("\n"),
           wizard: {
             choiceId: "omniroute-api-key",

@@ -395,7 +395,7 @@ describe("OmniRoute web search provider", () => {
       config: {
         models: {
           providers: {
-            omniroute: { baseUrl: "https://localhost:20128/v1" },
+            omniroute: { baseUrl: "http://localhost:20128/v1" },
           },
         },
       },
