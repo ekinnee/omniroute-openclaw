@@ -21,6 +21,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `actions: write` permission, and shows and checks the packed tarball's
   SHA-256 at approval
   ([PR #131](https://github.com/ekinnee/omniroute-openclaw/pull/131)).
+- The README explains the risk of the default plain-HTTP localhost endpoint on
+  a shared host, and how to serve OmniRoute over HTTPS instead
+  ([PR #133](https://github.com/ekinnee/omniroute-openclaw/pull/133)).
 
 ### Fixed
 
