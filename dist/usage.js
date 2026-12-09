@@ -91,6 +91,7 @@ export async function fetchOmniRouteUsage(ctx) {
         const url = new URL(omniRouteUsageUrl(resolveUsageBaseUrl(ctx)));
         url.searchParams.set("format", "json");
         response = await ctx.fetchFn(url.toString(), {
+            redirect: "manual",
             headers: {
                 Accept: "application/json",
                 Authorization: `Bearer ${ctx.token}`,
