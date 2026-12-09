@@ -1,6 +1,7 @@
-import { OMNIROUTE_API_KEY_ENV_VAR, OMNIROUTE_LABEL, OMNIROUTE_PROVIDER_ID, } from "./models.js";
+import { GuardedFetchRedirectError } from "openclaw/plugin-sdk/ssrf-runtime";
+import { OMNIROUTE_API_KEY_ENV_VAR, OMNIROUTE_DEFAULT_BASE_URL, OMNIROUTE_LABEL, OMNIROUTE_PROVIDER_ID, } from "./models.js";
 import { normalizeOmniRouteBaseUrl, resolveOmniRouteBaseUrl, } from "./base-url.js";
-import { readOmniRouteText } from "./http.js";
+import { getOmniRouteJson, readOmniRouteText, resolveOmniRouteHttpRequestConfig, } from "./http.js";
 const MAX_USAGE_RESPONSE_CHARS = 32_768;
 const UNSAFE_USAGE_DISPLAY_CHARACTER = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu;
 function escapeUsageDisplayControls(value, allowLineFeeds = false) {
@@ -10,6 +11,9 @@ function escapeUsageDisplayControls(value, allowLineFeeds = false) {
 }
 function resolveUsageBaseUrl(ctx) {
     return resolveOmniRouteBaseUrl({ config: ctx.config, env: ctx.env });
+}
+function resolveUsageRequest(config) {
+    return config?.models?.providers?.[OMNIROUTE_PROVIDER_ID]?.request;
 }
 export function omniRouteUsageUrl(baseUrl) {
     const url = new URL(normalizeOmniRouteBaseUrl(baseUrl));
@@ -96,63 +100,103 @@ function parseJsonUsage(value) {
     } : errorSnapshot("OmniRoute returned no usage data");
 }
 export async function fetchOmniRouteUsage(ctx) {
-    let response;
+    let http;
     try {
-        const url = new URL(omniRouteUsageUrl(resolveUsageBaseUrl(ctx)));
-        url.searchParams.set("format", "json");
-        response = await ctx.fetchFn(url.toString(), {
-            headers: {
+        http = resolveOmniRouteHttpRequestConfig({
+            baseUrl: resolveUsageBaseUrl(ctx),
+            defaultBaseUrl: OMNIROUTE_DEFAULT_BASE_URL,
+            request: resolveUsageRequest(ctx.config),
+            defaultHeaders: {
                 Accept: "application/json",
                 Authorization: `Bearer ${ctx.token}`,
             },
-            signal: AbortSignal.timeout(ctx.timeoutMs),
         });
     }
     catch {
-        return errorSnapshot("OmniRoute usage endpoint is unavailable");
+        // Header validation errors can quote the rejected value, which may be a
+        // credential, and OpenClaw prints snapshot errors verbatim.
+        return errorSnapshot("OmniRoute usage request configuration is invalid; check models.providers.omniroute.request");
     }
-    if (!response.ok) {
-        if (response.status === 401)
-            return errorSnapshot("OmniRoute usage authentication failed");
-        if (response.status === 403) {
-            return errorSnapshot("Usage visibility is disabled for this OmniRoute API key");
-        }
-        return errorSnapshot(`OmniRoute usage endpoint returned HTTP ${response.status}`);
-    }
-    let text;
+    let release;
     try {
-        text = await readOmniRouteText(response, "OmniRoute usage", {
-            maxBytes: MAX_USAGE_RESPONSE_CHARS,
-            chunkTimeoutMs: ctx.timeoutMs,
-        });
-    }
-    catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (message.includes("response exceeded")) {
-            return errorSnapshot("OmniRoute usage response is too large");
-        }
-        return errorSnapshot("OmniRoute usage endpoint is unavailable");
-    }
-    const mediaType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-    const legacy = (!mediaType || mediaType === "text/plain") &&
-        !["{", "["].includes(text.trimStart()[0]) && /(?:^|\n)Provider quota(?:\r?\n|$)/u.test(text);
-    if (!legacy) {
-        if (!text.trim())
-            return errorSnapshot("OmniRoute returned no usage data");
+        let response;
         try {
-            return parseJsonUsage(JSON.parse(text));
+            const url = new URL(omniRouteUsageUrl(http.baseUrl));
+            url.searchParams.set("format", "json");
+            // The guarded transport replaces ctx.fetchFn so the provider's request
+            // auth, proxy, TLS, and SSRF policy apply; OpenClaw requires such a
+            // custom transport to preserve the host's cancellation signal.
+            const result = await getOmniRouteJson({
+                url: url.toString(),
+                headers: http.headers,
+                signal: ctx.signal,
+                timeoutMs: ctx.timeoutMs,
+                maxRedirects: 0,
+                ssrfPolicy: http.ssrfPolicy,
+                dispatcherPolicy: http.dispatcherPolicy,
+            });
+            response = result.response;
+            release = result.release;
         }
-        catch {
-            return errorSnapshot("OmniRoute returned invalid usage data");
+        catch (error) {
+            if (error instanceof GuardedFetchRedirectError) {
+                return errorSnapshot(`OmniRoute usage endpoint returned HTTP ${error.status}`);
+            }
+            return errorSnapshot("OmniRoute usage endpoint is unavailable");
+        }
+        if (!response.ok) {
+            if (response.status === 401)
+                return errorSnapshot("OmniRoute usage authentication failed");
+            if (response.status === 403) {
+                return errorSnapshot("Usage visibility is disabled for this OmniRoute API key");
+            }
+            return errorSnapshot(`OmniRoute usage endpoint returned HTTP ${response.status}`);
+        }
+        let text;
+        try {
+            text = await readOmniRouteText(response, "OmniRoute usage", {
+                maxBytes: MAX_USAGE_RESPONSE_CHARS,
+                chunkTimeoutMs: ctx.timeoutMs,
+            });
+        }
+        catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            if (message.includes("response exceeded")) {
+                return errorSnapshot("OmniRoute usage response is too large");
+            }
+            return errorSnapshot("OmniRoute usage endpoint is unavailable");
+        }
+        const mediaType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+        const legacy = (!mediaType || mediaType === "text/plain") &&
+            !["{", "["].includes(text.trimStart()[0]) && /(?:^|\n)Provider quota(?:\r?\n|$)/u.test(text);
+        if (!legacy) {
+            if (!text.trim())
+                return errorSnapshot("OmniRoute returned no usage data");
+            try {
+                return parseJsonUsage(JSON.parse(text));
+            }
+            catch {
+                return errorSnapshot("OmniRoute returned invalid usage data");
+            }
+        }
+        const summary = normalizeUsageSummary(text);
+        return {
+            provider: OMNIROUTE_PROVIDER_ID,
+            displayName: OMNIROUTE_LABEL,
+            windows: parseUsageWindows(text),
+            ...(summary ? { summary } : { error: "OmniRoute returned no usage data" }),
+        };
+    }
+    finally {
+        if (release) {
+            try {
+                await release();
+            }
+            catch {
+                // Usage hooks return snapshots rather than surfacing transport cleanup failures.
+            }
         }
     }
-    const summary = normalizeUsageSummary(text);
-    return {
-        provider: OMNIROUTE_PROVIDER_ID,
-        displayName: OMNIROUTE_LABEL,
-        windows: parseUsageWindows(text),
-        ...(summary ? { summary } : { error: "OmniRoute returned no usage data" }),
-    };
 }
 export async function resolveOmniRouteUsageAuth(ctx) {
     // OpenClaw deprecates the synchronous resolveApiKeyFromConfigAndStore. The
