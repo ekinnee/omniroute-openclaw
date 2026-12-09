@@ -3,7 +3,7 @@
 This release fixes four security findings in the plugin, documents a fifth,
 hardens the release workflow, and lets OmniRoute chat models use OpenClaw's
 prompt cache key. The minimum OpenClaw version stays `2026.10.10`. Most setups
-need no changes. Check [Behavior changes](#behavior-changes) if you set
+need no changes. Check **Behavior changes** below if you set
 `request.auth`, or if the Gateway reaches OmniRoute only through
 `HTTPS_PROXY`.
 
@@ -49,8 +49,9 @@ converting the entries. The 4 MiB response cap still bounds parsing.
 **Prompt cache key for OmniRoute chat models**
 ([PR #127](https://github.com/ekinnee/omniroute-openclaw/pull/127)). Discovered
 chat models declare `compat.supportsPromptCacheKey`, so OpenClaw sends its
-per-session `prompt_cache_key` to OmniRoute. The key stays the same from turn
-to turn until a session boundary such as compaction. On OmniRoute 3.8.55, its
+per-session `prompt_cache_key` to OmniRoute. OpenClaw's default key changes at
+a session boundary such as compaction; the Control UI supplies its own key for
+each session. On OmniRoute 3.8.55, its
 Codex routes reported no cached input tokens across turns without the key, and
 cached from the second turn with it. These models also become eligible for
 cache-TTL tool-result pruning when that is enabled. To omit the key for one

@@ -12,8 +12,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - OpenClaw sends its per-session `prompt_cache_key` for discovered OmniRoute
-  chat models. The key stays the same from turn to turn until a session
-  boundary such as compaction. These models are eligible for cache-TTL tool-result
+  chat models. OpenClaw's default key changes at a session boundary such as
+  compaction. These models are eligible for cache-TTL tool-result
   pruning when enabled. Set the model's `params.cacheRetention` to `"none"`
   to omit the key and lifetime fields
   ([PR #127](https://github.com/ekinnee/omniroute-openclaw/pull/127)).
