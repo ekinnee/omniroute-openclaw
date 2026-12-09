@@ -26,8 +26,10 @@ requests. It also:
 **Empty auth overrides fail closed**
 ([PR #128](https://github.com/ekinnee/omniroute-openclaw/pull/128)). An
 explicitly selected `request.auth` override, `authorization-bearer` or `header`,
-that resolves to an empty value is now an error for every plugin-owned request.
-Before, the request silently kept the OmniRoute API key. OpenClaw `2026.11.5`
+that resolves to an empty value is now an error for every plugin-owned request
+that carries the provider's auth settings. Before, the request silently kept
+the OmniRoute API key. Embedding and speech endpoints on a different origin
+don't receive those settings, so they are unaffected. OpenClaw `2026.11.5`
 and later apply the same rule to chat. On older hosts, OpenClaw's own chat
 transport still drops such an override and sends the API key.
 
@@ -47,7 +49,8 @@ converting the entries. The 4 MiB response cap still bounds parsing.
 **Prompt cache key for OmniRoute chat models**
 ([PR #127](https://github.com/ekinnee/omniroute-openclaw/pull/127)). Discovered
 chat models declare `compat.supportsPromptCacheKey`, so OpenClaw sends its
-stable per-session `prompt_cache_key` to OmniRoute. On OmniRoute 3.8.55, its
+per-session `prompt_cache_key` to OmniRoute. The key stays the same from turn
+to turn until a session boundary such as compaction. On OmniRoute 3.8.55, its
 Codex routes reported no cached input tokens across turns without the key, and
 cached from the second turn with it. These models also become eligible for
 cache-TTL tool-result pruning when that is enabled. To omit the key for one
@@ -61,8 +64,15 @@ model, set its `params.cacheRetention` to `"none"`.
   discovery already needed this setting, so a working setup should have it. The
   Gateway must still resolve the OmniRoute hostname itself.
 - **Empty `request.auth` values.** An override with an empty token, header
-  name, or header value now stops plugin requests with an error that names the
-  setting, instead of sending the API key.
+  name, or header value now stops those requests with an error that names the
+  setting, instead of sending the API key. Usage reports a general
+  configuration error instead, because it never echoes configuration values.
+- **Usage with an explicit proxy and target TLS.** Usage now applies the
+  provider's request settings, so it shares the existing
+  [transport TLS limitation](https://github.com/ekinnee/omniroute-openclaw/blob/v4.1.0/README.md#transport-tls-limitation):
+  `request.tls` combined with `request.proxy.mode: "explicit-proxy"` is
+  rejected, and usage reports a configuration error. Discovery and the other
+  plugin requests already rejected this combination.
 
 ## Documentation
 
