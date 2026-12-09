@@ -128,7 +128,7 @@ describe("OmniRoute embedding provider", () => {
           omniroute: {
             api: "openai-completions",
             apiKey: "secret-key",
-            baseUrl: "http://localhost:20128/v1",
+            baseUrl: "https://localhost:20128/v1",
           },
         },
       },
@@ -309,6 +309,7 @@ describe("OmniRoute embedding provider", () => {
             omniroute: {
               apiKey: "secret-key",
               baseUrl: "http://localhost:20128/v1",
+              request: { allowInsecureHttp: true },
             },
           },
         },
@@ -433,6 +434,7 @@ describe("OmniRoute embedding provider", () => {
             providers: {
               omniroute: {
                 baseUrl: "http://localhost:20128/v1/",
+                request: { allowInsecureHttp: true },
               },
             },
           },

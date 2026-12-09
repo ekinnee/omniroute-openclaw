@@ -137,7 +137,7 @@ describe("OmniRoute image generation provider", () => {
             omniroute: {
               apiKey: "secret-key",
               baseUrl: "http://localhost:20128/v1/",
-              request: { allowPrivateNetwork: true },
+              request: { allowPrivateNetwork: true, allowInsecureHttp: true },
             },
           },
         },
@@ -197,7 +197,7 @@ describe("OmniRoute image generation provider", () => {
           providers: {
             omniroute: {
               apiKey: "secret-key",
-              baseUrl: "http://localhost:20128/v1",
+              baseUrl: "https://localhost:20128/v1",
             },
           },
         },
@@ -258,7 +258,7 @@ describe("OmniRoute image generation provider", () => {
             omniroute: {
               apiKey: "secret-key",
               baseUrl: "http://localhost:20128/v1/",
-              request: { allowPrivateNetwork: true },
+              request: { allowPrivateNetwork: true, allowInsecureHttp: true },
             },
           },
         },

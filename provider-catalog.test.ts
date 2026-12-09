@@ -1251,13 +1251,39 @@ describe("OmniRoute provider catalog", () => {
 
     const catalog = await buildLiveOmniRouteProvider(
       mockCatalogContext({
-        baseUrl: "http://localhost:20128/v1",
+        baseUrl: "https://localhost:20128/v1",
         envBaseUrl: "http://env-omniroute.example/v1",
         apiKey: "secret-key",
       }),
     );
 
     expect(catalog?.baseUrl).toBe("http://env-omniroute.example/v1");
+  });
+
+  it("upgrades the former cleartext default before authenticated discovery", async () => {
+    const { buildLiveOmniRouteProvider } = await import("./provider-catalog.js");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      mockCatalogResponse({
+        data: [{ context_length: 42_000, max_output_tokens: 3_000, id: "provider/secure-default", type: "chat" }],
+      }),
+    );
+
+    const catalog = await buildLiveOmniRouteProvider(
+      mockCatalogContext({
+        baseUrl: "http://localhost:20128/v1",
+        apiKey: "secret-key",
+      }),
+    );
+
+    expect(catalog?.baseUrl).toBe("https://localhost:20128/v1");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://localhost:20128/v1/models",
+      expect.objectContaining({ method: "GET" }),
+    );
+    const requestInit = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(new Headers(requestInit.headers).get("Authorization")).toBe(
+      "Bearer secret-key",
+    );
   });
 
   it("keeps the environment-resolved base URL in the returned catalog provider", async () => {
@@ -1268,7 +1294,7 @@ describe("OmniRoute provider catalog", () => {
 
     const catalog = await buildOmniRouteCatalog(
       mockCatalogContext({
-        baseUrl: "http://localhost:20128/v1",
+        baseUrl: "https://localhost:20128/v1",
         envBaseUrl: "https://env-omniroute.example/v1/",
         apiKey: "secret-key",
       }),
@@ -1301,7 +1327,7 @@ describe("OmniRoute provider catalog", () => {
 
     expect(
       resolveOmniRouteBaseUrl({
-        config: { models: { providers: { omniroute: { baseUrl: "http://localhost:20128/v1" } } } },
+        config: { models: { providers: { omniroute: { baseUrl: "https://localhost:20128/v1" } } } },
         env: { OMNIROUTE_BASE_URL: "https://environment.example/v1/" },
       }),
     ).toBe("https://environment.example/v1");
@@ -1311,6 +1337,33 @@ describe("OmniRoute provider catalog", () => {
         env: { OMNIROUTE_BASE_URL: "https://environment.example/v1" },
       }),
     ).toBe("https://configured.example/v1");
+    expect(
+      resolveOmniRouteBaseUrl({
+        config: { models: { providers: { omniroute: { baseUrl: "http://localhost:20128/v1/" } } } },
+        env: {},
+      }),
+    ).toBe("https://localhost:20128/v1");
+    expect(
+      resolveOmniRouteBaseUrl({
+        config: { models: { providers: { omniroute: { baseUrl: "https://localhost:20128/v1" } } } },
+        env: { OMNIROUTE_BASE_URL: "http://localhost:20128/v1" },
+      }),
+    ).toBe("https://localhost:20128/v1");
+    expect(
+      resolveOmniRouteBaseUrl({
+        config: {
+          models: {
+            providers: {
+              omniroute: {
+                baseUrl: "http://localhost:20128/v1",
+                request: { allowInsecureHttp: true },
+              },
+            },
+          },
+        },
+        env: { OMNIROUTE_BASE_URL: "https://environment.example/v1" },
+      }),
+    ).toBe("http://localhost:20128/v1");
     expect(
       resolveOmniRouteBaseUrl({
         config: { models: { providers: { omniroute: { baseUrl: "https://configured.example/v1" } } } },

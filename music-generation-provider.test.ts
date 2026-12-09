@@ -10,7 +10,7 @@ const baseRequest = {
         omniroute: {
           apiKey: "secret-key",
           baseUrl: "http://localhost:20128/v1",
-          request: { allowPrivateNetwork: true },
+          request: { allowPrivateNetwork: true, allowInsecureHttp: true },
         },
       },
     },

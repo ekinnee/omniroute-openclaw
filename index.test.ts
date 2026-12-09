@@ -162,7 +162,8 @@ describe("omniroute plugin entry and integration", () => {
     expect(mod.OMNIROUTE_PROVIDER_ID).toBe("omniroute");
     expect(mod.OMNIROUTE_API_KEY_ENV_VAR).toBe("OMNIROUTE_API_KEY");
     expect(mod.OMNIROUTE_BASE_URL_ENV_VAR).toBe("OMNIROUTE_BASE_URL");
-    expect(mod.OMNIROUTE_DEFAULT_BASE_URL).toBe("http://localhost:20128/v1");
+    expect(mod.OMNIROUTE_DEFAULT_BASE_URL).toBe("https://localhost:20128/v1");
+    expect(mod.OMNIROUTE_INSECURE_LOCAL_BASE_URL).toBe("http://localhost:20128/v1");
     expect("OMNIROUTE_DEFAULT_MODEL_REF" in mod).toBe(false);
   });
 
@@ -175,7 +176,7 @@ describe("omniroute plugin entry and integration", () => {
         providers: {
           omniroute: {
             api: "openai-completions",
-            baseUrl: "http://localhost:20128/v1",
+            baseUrl: "https://localhost:20128/v1",
             models: [],
           },
         },
@@ -213,6 +214,35 @@ describe("omniroute plugin entry and integration", () => {
       models: existingModels,
     });
     expect(config.models?.providers?.omniroute?.models).toHaveLength(1);
+  });
+
+  it("upgrades the former insecure default during onboarding unless explicitly allowed", async () => {
+    const { applyOmniRouteConfig } = await import("./onboard.js");
+
+    const upgraded = applyOmniRouteConfig({
+      models: {
+        providers: {
+          omniroute: { baseUrl: "http://localhost:20128/v1" },
+        },
+      },
+    } as never);
+    const optedIn = applyOmniRouteConfig({
+      models: {
+        providers: {
+          omniroute: {
+            baseUrl: "http://localhost:20128/v1",
+            request: { allowInsecureHttp: true },
+          },
+        },
+      },
+    } as never);
+
+    expect(upgraded.models?.providers?.omniroute?.baseUrl).toBe(
+      "https://localhost:20128/v1",
+    );
+    expect(optedIn.models?.providers?.omniroute?.baseUrl).toBe(
+      "http://localhost:20128/v1",
+    );
   });
 
   it("preserves an existing primary model during onboarding", async () => {

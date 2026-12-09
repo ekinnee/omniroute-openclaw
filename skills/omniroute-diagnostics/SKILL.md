@@ -73,7 +73,11 @@ install does not.
 
 The plugin resolves its gateway URL in this order: an explicit, non-default
 `models.providers.omniroute.baseUrl`, then `OMNIROUTE_BASE_URL`, then
-`http://localhost:20128/v1`. The URL must include `/v1`.
+`https://localhost:20128/v1`. The URL must include `/v1`. The former
+`http://localhost:20128/v1` default also requires
+`models.providers.omniroute.request.allowInsecureHttp: true`; on a shared host,
+a different local process can capture credentials while the gateway is absent,
+so prefer trusted TLS.
 
 ```bash
 openclaw config get models.providers.omniroute.baseUrl

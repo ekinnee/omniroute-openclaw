@@ -25,7 +25,7 @@ describe("OmniRoute usage reporting", () => {
 
     await fetchOmniRouteUsage({
       config: {
-        models: { providers: { omniroute: { baseUrl: "http://localhost:20128/v1" } } },
+        models: { providers: { omniroute: { baseUrl: "https://localhost:20128/v1" } } },
       },
       env: { OMNIROUTE_BASE_URL: "https://environment.example/v1/" },
       token: "usage-key",

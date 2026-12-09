@@ -114,7 +114,7 @@ describe("OmniRoute catalog audit", () => {
     ).toBe("https://configured.example/v1");
     expect(
       resolveOmniRouteAuditBaseUrl({
-        config: { models: { providers: { omniroute: { baseUrl: "http://localhost:20128/v1" } } } },
+        config: { models: { providers: { omniroute: { baseUrl: "https://localhost:20128/v1" } } } },
         env: { OMNIROUTE_BASE_URL: "https://environment.example/v1/" },
       }),
     ).toBe("https://environment.example/v1");
