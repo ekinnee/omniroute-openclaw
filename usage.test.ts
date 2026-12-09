@@ -34,6 +34,7 @@ describe("OmniRoute usage reporting", () => {
     } as never);
 
     expect(fetchFn).toHaveBeenCalledWith("https://environment.example/api/usage/om-usage?format=json", {
+      redirect: "manual",
       headers: {
         Accept: "application/json",
         Authorization: "Bearer usage-key",
@@ -108,6 +109,7 @@ describe("OmniRoute usage reporting", () => {
     } as never);
 
     expect(fetchFn).toHaveBeenCalledWith("https://omniroute.example/api/usage/om-usage?format=json", {
+      redirect: "manual",
       headers: {
         Accept: "application/json",
         Authorization: "Bearer usage-key",
@@ -124,6 +126,38 @@ describe("OmniRoute usage reporting", () => {
     });
     expect(snapshot.summary).toContain("Provider quota");
   });
+
+  it.each([301, 302, 303, 307, 308])(
+    "requests manual redirect handling and rejects HTTP %i",
+    async (status) => {
+      const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {
+        status,
+        headers: { Location: "http://127.0.0.1/internal" },
+      }));
+
+      const snapshot = await fetchOmniRouteUsage({
+        config: {
+          models: { providers: { omniroute: { baseUrl: "https://omniroute.example/v1" } } },
+        },
+        env: {},
+        token: "usage-key",
+        timeoutMs: 5_000,
+        fetchFn,
+      } as never);
+
+      expect(fetchFn).toHaveBeenCalledOnce();
+      expect(fetchFn).toHaveBeenCalledWith(
+        "https://omniroute.example/api/usage/om-usage?format=json",
+        expect.objectContaining({ redirect: "manual" }),
+      );
+      expect(snapshot).toEqual({
+        provider: "omniroute",
+        displayName: "OmniRoute",
+        windows: [],
+        error: `OmniRoute usage endpoint returned HTTP ${status}`,
+      });
+    },
+  );
 
   it("reports disabled key usage as an explicit provider error", async () => {
     const snapshot = await fetchOmniRouteUsage({
