@@ -73,6 +73,8 @@ export declare function getOmniRouteJson(params: {
 export type OmniRouteJsonReadOptions = {
     maxBytes?: number;
     chunkTimeoutMs?: number;
+    maxDataArrayItems?: number;
+    maxJsonStructureItems?: number;
 };
 export declare const OMNIROUTE_JSON_READ_OPTIONS: {
     readonly catalog: {
@@ -90,10 +92,12 @@ export declare const OMNIROUTE_JSON_READ_OPTIONS: {
     readonly imageGeneration: {
         readonly maxBytes: number;
         readonly chunkTimeoutMs: 30000;
+        readonly maxJsonStructureItems: 256;
     };
     readonly videoGeneration: {
         readonly maxBytes: number;
         readonly chunkTimeoutMs: 30000;
+        readonly maxJsonStructureItems: 256;
     };
     readonly musicGeneration: {
         readonly maxBytes: number;
